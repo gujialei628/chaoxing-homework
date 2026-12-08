@@ -756,6 +756,20 @@ async function analyzeAll(force, onlyId) {
 /* ------------------------------------------------------------------ *
  * Markdown 导出
  * ------------------------------------------------------------------ */
+/** 一道题的 Markdown，Markdown 导出和 HTML 导出共用，保证两边内容一致 */
+function questionMd(q, i) {
+  const out = [];
+  out.push(`**${i + 1}. ${q.stem}**${q.type ? `（${q.type}${q.score ? '，' + q.score + ' 分' : ''}）` : ''}\n`);
+  if (q.options.length) {
+    q.options.forEach((o, n) => out.push(`- ${String.fromCharCode(65 + n)}. ${o.text}${o.correct ? ' ✅' : ''}`));
+    out.push('');
+  }
+  if (q.myAnswer) out.push(`> 我的答案：${q.myAnswer}\n`);
+  if (q.analysis) out.push(`**解析**：${q.analysis}\n`);
+  if (q.points.length) out.push(`**知识点**：${q.points.join('、')}\n`);
+  return out.join('\n');
+}
+
 function bankMarkdown(courseId, skipTitle) {
   const bank = loadBank();
   const list = courseId ? [[courseId, bank.courses[courseId]]] : Object.entries(bank.courses);
@@ -768,16 +782,7 @@ function bankMarkdown(courseId, skipTitle) {
     if (course.summary) out.push(`## 知识点梳理\n\n${course.summary.replace(/^(#+)\s/gm, '#$1 ')}\n`);
     Object.values(course.assignments).forEach(a => {
       out.push(`### ${a.title}（${a.status}）\n`);
-      a.questions.forEach((q, i) => {
-        out.push(`**${i + 1}. ${q.stem}**${q.type ? `（${q.type}${q.score ? '，' + q.score + ' 分' : ''}）` : ''}\n`);
-        if (q.options.length) {
-          q.options.forEach((o, n) => out.push(`- ${String.fromCharCode(65 + n)}. ${o.text}${o.correct ? ' ✅' : ''}`));
-          out.push('');
-        }
-        if (q.myAnswer) out.push(`> 我的答案：${q.myAnswer}\n`);
-        if (q.analysis) out.push(`**解析**：${q.analysis}\n`);
-        if (q.points.length) out.push(`**知识点**：${q.points.join('、')}\n`);
-      });
+      a.questions.forEach((q, i) => out.push(questionMd(q, i)));
     });
   });
 
@@ -856,24 +861,56 @@ function bankHtml(courseId) {
   const date = new Date().toLocaleString('zh-CN', { hour12: false });
   const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
+  const typeCount = {};
+  ids.forEach(id => {
+    const c = bank.courses[id];
+    if (!c) return;
+    Object.values(c.assignments).forEach(a => a.questions.forEach(q => {
+      const t = q.type || '未分类';
+      typeCount[t] = (typeCount[t] || 0) + 1;
+    }));
+  });
+  const TYPE_ORDER = ['单选题', '多选题', '判断题', '填空题', '简答题', '计算题', '名词解释'];
+  const types = Object.keys(typeCount).sort((a, b) => {
+    const ia = TYPE_ORDER.indexOf(a), ib = TYPE_ORDER.indexOf(b);
+    return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || a.localeCompare(b, 'zh');
+  });
+  const totalQ = types.reduce((s, t) => s + typeCount[t], 0);
+
   const sections = ids.map(id => {
     const course = bank.courses[id];
     if (!course) return '';
-    const n = Object.keys(course.assignments).length;
+    let head = '';
+    if (course.outline) head += `## 教材知识点梳理（${course.outline.book}）\n\n${course.outline.text.replace(/^(#+)\s/gm, '##$1 ')}\n`;
+    if (course.summary) head += `## 知识点梳理\n\n${course.summary.replace(/^(#+)\s/gm, '#$1 ')}\n`;
+
+    const asgs = Object.values(course.assignments);
+    // 一题一个 .q，题型写在 data-type 上，导出页里据此筛选
+    const body = asgs.map(a => `<h3 class="asg">${esc(a.title)}（${esc(a.status)}）</h3>\n` +
+      a.questions.map((q, i) => `<div class="q" data-type="${esc(q.type || '未分类')}">${mdToHtml(questionMd(q, i))}</div>`).join('\n')
+    ).join('\n');
+    const qn = asgs.reduce((s, a) => s + a.questions.length, 0);
+
     return `<section class="course" data-id="${esc(id)}" data-name="${esc(course.name)}">
   <h1>${esc(course.name || id)}</h1>
-  <div class="meta">${n} 个已交作业</div>
-${mdToHtml(bankMarkdown(id, true))}
+  <div class="meta">${asgs.length} 个已交作业 · ${qn} 道题</div>
+${head ? `<div class="notes">${mdToHtml(head)}</div>` : ''}
+${body}
 </section>`;
   }).join('\n');
 
-  const nav = multi ? `<nav class="nav">
+  const courseNav = multi ? `<div class="chips">
   <button class="chip on" data-id="all">全部<span>${ids.length}</span></button>
 ${ids.map(id => {
     const c = bank.courses[id];
     return `  <button class="chip" data-id="${esc(id)}">${esc(c.name || id)}<span>${Object.keys(c.assignments).length}</span></button>`;
   }).join('\n')}
-</nav>` : '';
+</div>` : '';
+  const typeNav = types.length > 1 ? `<div class="chips">
+  <button class="chip on" data-type="all">全部题型<span>${totalQ}</span></button>
+${types.map(t => `  <button class="chip" data-type="${esc(t)}">${esc(t)}<span>${typeCount[t]}</span></button>`).join('\n')}
+</div>` : '';
+  const nav = (courseNav || typeNav) ? `<nav class="nav">${courseNav}${typeNav}</nav>` : '';
 
   return `<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8">
@@ -889,9 +926,10 @@ ${ids.map(id => {
   .page { max-width: 900px; margin: 0 auto; padding: 0 30px 90px; background: #fff;
     box-shadow: 0 0 50px rgba(16,24,40,.07); min-height: 100vh; }
 
-  .nav { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; gap: 8px;
-    padding: 14px 0 12px; margin-bottom: 6px;
+  .nav { position: sticky; top: 0; z-index: 5; padding: 12px 0 10px; margin-bottom: 6px;
     background: rgba(255,255,255,.96); border-bottom: 1px solid #eef1f6; }
+  .nav .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .nav .chips + .chips { margin-top: 8px; }
   .chip { display: inline-flex; align-items: center; gap: 5px;
     padding: 6px 13px; border: 1px solid #e3e7ee; border-radius: 999px;
     background: #fff; font: inherit; font-size: 13px; color: #4b5262; cursor: pointer;
@@ -929,6 +967,7 @@ ${ids.map(id => {
   math { font-size: 1.06em; }
   .foot { margin-top: 44px; padding-top: 16px; border-top: 1px solid #eef1f6;
     color: #a8aebc; font-size: 12px; text-align: center; }
+  .empty { padding: 90px 0; text-align: center; color: #9aa0ae; font-size: 14px; }
 
   @media print {
     body { background: #fff; }
@@ -948,19 +987,49 @@ ${ids.map(id => {
 <body><div class="page">
 ${nav}
 ${sections}
+<div class="empty" id="empty" hidden>这个组合下没有题目</div>
 <div class="foot">导出于 ${esc(date)} · 由学习通作业总览生成</div>
 </div>
 <script>
-document.querySelectorAll('.chip').forEach(function (chip) {
-  chip.addEventListener('click', function () {
-    document.querySelectorAll('.chip').forEach(function (c) { c.classList.toggle('on', c === chip); });
-    var id = chip.getAttribute('data-id');
-    document.querySelectorAll('section.course').forEach(function (s) {
-      s.hidden = id !== 'all' && s.getAttribute('data-id') !== id;
+(function () {
+  var courseSel = 'all', typeSel = 'all';
+  var sections = [].slice.call(document.querySelectorAll('section.course'));
+
+  function apply() {
+    sections.forEach(function (s) {
+      var qs = [].slice.call(s.querySelectorAll('.q'));
+      qs.forEach(function (q) {
+        q.hidden = typeSel !== 'all' && q.getAttribute('data-type') !== typeSel;
+      });
+      var notes = s.querySelector('.notes');
+      if (notes) notes.hidden = typeSel !== 'all';
+      [].slice.call(s.querySelectorAll('h3.asg')).forEach(function (h) {
+        var any = false, el = h.nextElementSibling;
+        while (el && el.tagName !== 'H3') {
+          if (el.classList.contains('q') && !el.hidden) { any = true; break; }
+          el = el.nextElementSibling;
+        }
+        h.hidden = !any;
+      });
+      var anyQ = qs.some(function (q) { return !q.hidden; });
+      var notesShown = !!(notes && !notes.hidden);
+      s.hidden = (courseSel !== 'all' && s.getAttribute('data-id') !== courseSel) || (!anyQ && !notesShown);
     });
-    window.scrollTo(0, 0);
+    document.getElementById('empty').hidden = sections.some(function (s) { return !s.hidden; });
+  }
+
+  [].slice.call(document.querySelectorAll('.nav .chip')).forEach(function (chip) {
+    chip.addEventListener('click', function () {
+      [].slice.call(chip.parentNode.querySelectorAll('.chip')).forEach(function (c) {
+        c.classList.toggle('on', c === chip);
+      });
+      if (chip.hasAttribute('data-id')) courseSel = chip.getAttribute('data-id');
+      else typeSel = chip.getAttribute('data-type');
+      apply();
+      window.scrollTo(0, 0);
+    });
   });
-});
+})();
 </script>
 </body></html>`;
 }
