@@ -1,139 +1,1268 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8">
+<html lang="zh-CN"><head>
+<meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>学习通作业题库 · 作业题库</title>
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#123c35">
+<meta name="referrer" content="no-referrer">
+<title>学习通作业题库 · 自测复习</title>
 <style>
-  :root { color-scheme: light; }
-  * { box-sizing: border-box; }
-  [hidden] { display: none !important; }
-  body { margin: 0; background: #f5f6f8; color: #202632;
-    font: 15px/1.9 -apple-system, "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
-    -webkit-font-smoothing: antialiased; }
-  .page { max-width: 900px; margin: 0 auto; padding: 0 30px 90px; background: #fff;
-    box-shadow: 0 0 50px rgba(16,24,40,.07); min-height: 100vh; }
+/* ------------------------------------------------------------------
+ * 题库自测：网页题库与离线导出共用的视觉语言和组件。
+ * 以 qz- 开头，避免影响作业总览原有样式。
+ * ------------------------------------------------------------------ */
+:root {
+  --qz-paper: #f5f1e8;
+  --qz-surface: #fffdf8;
+  --qz-ink: #19332f;
+  --qz-ink-soft: #354c45;
+  --qz-muted: #66766e;
+  --qz-faint: #8b968e;
+  --qz-line: #ddd6c7;
+  --qz-green: #0f5c4d;
+  --qz-green-bright: #1b7866;
+  --qz-amber: #d99a3f;
+  --qz-amber-deep: #915714;
+  --qz-amber-soft: #fff1d6;
+  --qz-red: #b44739;
+  --qz-red-soft: #fcf0ed;
+  --qz-rule: #e1dbcd;
+  --qz-shadow: 0 12px 36px rgba(35, 54, 46, .065), 0 2px 6px rgba(35, 54, 46, .035);
+}
 
-  .nav { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; gap: 8px;
-    padding: 14px 0 12px; margin-bottom: 6px;
-    background: rgba(255,255,255,.96); border-bottom: 1px solid #eef1f6; }
-  .chip { display: inline-flex; align-items: center; gap: 5px;
-    padding: 6px 13px; border: 1px solid #e3e7ee; border-radius: 999px;
-    background: #fff; font: inherit; font-size: 13px; color: #4b5262; cursor: pointer;
-    transition: all .14s ease; }
-  .chip:hover { border-color: #c3cfe8; color: #1f2430; }
-  .chip span { font-size: 11.5px; color: #a3a9b6; }
-  .chip.on { background: #2f6bff; border-color: #2f6bff; color: #fff; box-shadow: 0 2px 10px rgba(47,107,255,.28); }
-  .chip.on span { color: rgba(255,255,255,.78); }
+.qz-app, .qz-app * { box-sizing: border-box; }
+.qz-app [hidden] { display: none !important; }
+.qz-app {
+  color: var(--qz-ink);
+  font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", "Hiragino Sans GB", system-ui, sans-serif;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+.qz-app button, .qz-app input, .qz-app select { font: inherit; }
+.qz-app button { -webkit-tap-highlight-color: transparent; }
+.qz-app button:focus-visible, .qz-app summary:focus-visible, .qz-app input:focus-visible, .qz-app select:focus-visible {
+  outline: 3px solid rgba(205, 137, 49, .66);
+  outline-offset: 3px;
+}
+.qz-sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+}
 
-  section.course > h1 { font-size: 25px; margin: 30px 0 2px; letter-spacing: .3px; }
-  section.course > .meta { color: #9aa0ae; font-size: 12.5px; margin-bottom: 22px; }
+/* ---------- 工具条 ---------- */
+.qz-toolbar {
+  position: relative; z-index: 1;
+  margin: 0 -26px; padding: 15px 26px 13px;
+  border-bottom: 1px solid rgba(58, 83, 70, .09);
+  background: rgba(247, 244, 236, .95);
+  -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
+}
+.qz-toolbar-inner { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px 18px; }
+.qz-filters { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.qz-filter-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.qz-filter-label { margin-right: 2px; color: var(--qz-faint); font-size: 11.5px; font-weight: 800; letter-spacing: .1em; white-space: nowrap; }
+.qz-course-row { gap: 8px; }
+.qz-select {
+  height: 35px; max-width: 280px; padding: 0 30px 0 11px;
+  border: 1px solid var(--qz-line); border-radius: 10px;
+  background-color: var(--qz-surface); color: #365148; font-size: 13px; font-weight: 650;
+  cursor: pointer;
+}
+.qz-chip {
+  display: inline-flex; align-items: center; gap: 5px; min-height: 35px; padding: 6px 11px;
+  border: 1px solid var(--qz-line); border-radius: 999px; background: var(--qz-surface);
+  color: #365148; font-size: 13px; font-weight: 700; line-height: 1.3; white-space: nowrap; cursor: pointer;
+  transition: background .17s ease, border-color .17s ease, color .17s ease, box-shadow .17s ease;
+}
+.qz-chip:hover { border-color: #91b3a4; background: #fff; }
+.qz-chip[aria-pressed="true"] { border-color: var(--qz-green); background: var(--qz-green); color: #fff; box-shadow: 0 4px 12px rgba(15, 92, 77, .18); }
+.qz-chip .qz-count { font-size: 11.5px; font-weight: 800; opacity: .68; font-variant-numeric: tabular-nums; }
+.qz-chip.qz-wrong-chip { color: #874237; }
+.qz-chip.qz-wrong-chip[aria-pressed="true"] { border-color: #9c483b; background: #9c483b; box-shadow: 0 4px 12px rgba(156, 72, 59, .18); }
+.qz-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+.qz-search { position: relative; display: flex; align-items: center; }
+.qz-search > svg { position: absolute; left: 12px; width: 17px; height: 17px; color: #778980; pointer-events: none; }
+.qz-search input {
+  width: 226px; height: 40px; padding: 8px 31px 8px 36px;
+  border: 1px solid #d9d3c5; border-radius: 12px; background: var(--qz-surface); color: var(--qz-ink);
+  font-size: 13.5px; box-shadow: 0 1px 2px rgba(35, 54, 46, .03);
+  transition: border-color .17s, box-shadow .17s, background .17s;
+}
+.qz-search input::placeholder { color: #979b8d; }
+.qz-search input:hover { border-color: #b6b8a9; }
+.qz-search input:focus { border-color: #579583; background: #fff; box-shadow: 0 0 0 3px rgba(42, 132, 111, .12); outline: none; }
+.qz-clear-search {
+  position: absolute; right: 6px; display: grid; place-items: center; width: 28px; height: 28px; padding: 0;
+  border: 0; border-radius: 50%; background: transparent; color: #7d8a82; cursor: pointer;
+}
+.qz-clear-search:hover { background: #eeeade; color: var(--qz-ink); }
+.qz-action {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; padding: 8px 12px;
+  border: 1px solid var(--qz-line); border-radius: 12px; background: var(--qz-surface); color: #274a40;
+  font-size: 13px; font-weight: 700; white-space: nowrap; cursor: pointer;
+  transition: background .17s, border-color .17s, color .17s, box-shadow .17s;
+}
+.qz-action svg { width: 16px; height: 16px; flex: 0 0 auto; }
+.qz-action:hover { border-color: #91b3a4; background: #fff; }
+.qz-action.qz-primary { border-color: var(--qz-green); background: var(--qz-green); color: #fff; box-shadow: 0 4px 12px rgba(15, 92, 77, .14); }
+.qz-action.qz-primary:hover { border-color: #0d4b3f; background: #0d4b3f; }
+.qz-action.qz-quiet { color: #5e6f67; }
+.qz-action.qz-quiet:hover { color: #914637; border-color: #d5b7ae; background: #fffafa; }
 
-  h2 { font-size: 18px; margin: 36px 0 12px; padding: 0 0 8px 10px;
-    border-left: 4px solid #2f6bff; border-bottom: 1px solid #eef1f6; }
-  h3 { font-size: 16.5px; font-weight: 650; color: #10151f; margin: 34px 0 12px;
-    padding-bottom: 7px; border-bottom: 1px dashed #e8ecf3; }
-  h3::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 10px;
-    border-radius: 2px; background: #2f6bff; vertical-align: 2px; }
+/* ---------- 自测进度 ---------- */
+.qz-progress-card {
+  display: flex; align-items: center; gap: 18px; margin: 23px 0 4px; padding: 14px 19px;
+  border: 1px solid var(--qz-rule); border-radius: 16px; background: var(--qz-surface);
+  box-shadow: 0 4px 18px rgba(39, 57, 48, .035);
+}
+.qz-progress-kicker { color: var(--qz-faint); font-size: 10.5px; font-weight: 800; letter-spacing: .11em; }
+.qz-progress-main { margin-top: 3px; color: var(--qz-ink-soft); font-size: 14px; font-weight: 700; white-space: nowrap; }
+.qz-progress-main b { margin: 0 2px; color: var(--qz-green-bright); font-family: Georgia, "Times New Roman", serif; font-size: 20px; }
+.qz-progress-track { flex: 1 1 140px; height: 9px; min-width: 90px; overflow: hidden; border-radius: 999px; background: #ebe7dc; box-shadow: inset 0 1px 2px rgba(28, 48, 40, .06); }
+.qz-progress-fill { width: 0%; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #278975, #d9a13e); transition: width .38s cubic-bezier(.22, .8, .36, 1); }
+.qz-progress-side { display: flex; align-items: center; gap: 13px; color: var(--qz-muted); font-size: 13px; white-space: nowrap; }
+.qz-progress-side strong { color: var(--qz-ink); font-variant-numeric: tabular-nums; }
+.qz-progress-side .qz-wrong-stat strong { color: #a8483b; }
+.qz-progress-side .qz-pending-stat strong { color: #94631d; }
+.qz-progress-side .qz-accuracy { padding-left: 13px; border-left: 1px solid var(--qz-line); }
 
-  h4[class^="k-"] { display: flex; align-items: center; gap: 8px;
-    font-size: 14px; margin: 20px 0 7px; padding-left: 10px; border-left: 3px solid currentColor; }
-  h4.k-core { color: #1a4fd6; }
-  h4.k-key  { color: #c0392b; }
-  h4.k-hard { color: #7b3fa0; }
-  h4.k-exam { color: #0a7a48; }
+/* ---------- 课程 / 作业分组 ---------- */
+.qz-list { padding-top: 4px; }
+.qz-course { margin-top: 30px; }
+.qz-course-head { margin: 0 2px 16px; }
+.qz-course-kicker { margin-bottom: 3px; color: var(--qz-amber-deep); font-size: 11.5px; font-weight: 800; letter-spacing: .11em; }
+.qz-course-title-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 13px; }
+.qz-course-head h2 {
+  margin: 0; color: #143c34; font-family: "Noto Serif SC", "Songti SC", "STSong", "SimSun", serif;
+  font-size: clamp(25px, 3.1vw, 32px); font-weight: 900; line-height: 1.42; letter-spacing: .025em;
+}
+.qz-course-meta { color: var(--qz-muted); font-size: 12.5px; white-space: nowrap; }
+.qz-assignment { margin-top: 21px; }
+.qz-asg-title {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 7px; margin: 0 2px 10px;
+  color: #3d554b; font-size: 14.5px; font-weight: 800; line-height: 1.6; letter-spacing: .01em;
+}
+.qz-asg-dot { flex: 0 0 auto; width: 7px; height: 7px; border-radius: 2px; background: var(--qz-amber); transform: rotate(45deg); }
+.qz-asg-status { padding: 1px 7px; border-radius: 999px; background: #eef1eb; color: #6e7e75; font-size: 11px; font-weight: 600; }
+.qz-cards { display: flex; flex-direction: column; gap: 15px; }
 
-  p { margin: 0 0 9px; }
-  ul { margin: 4px 0 14px 24px; padding: 0; }
-  li { margin: 5px 0; }
-  li::marker { color: #b9c1d1; }
-  blockquote { margin: 10px 0; padding: 8px 14px; border-left: 3px solid #c9d6ff;
-    background: #f7f9ff; color: #4b5262; border-radius: 0 6px 6px 0; }
-  strong { font-weight: 650; }
-  .math-block { margin: 12px 0 16px; overflow-x: auto; }
-  math { font-size: 1.06em; }
-  .foot { margin-top: 44px; padding-top: 16px; border-top: 1px solid #eef1f6;
-    color: #a8aebc; font-size: 12px; text-align: center; }
+/* ---------- 题目卡片 ---------- */
+.qz-card {
+  position: relative; padding: 23px 26px 22px; border: 1px solid var(--qz-rule); border-radius: 18px;
+  background: var(--qz-surface); box-shadow: 0 3px 12px rgba(35, 52, 43, .035);
+  transition: box-shadow .2s ease, border-color .2s ease;
+}
+.qz-card:hover { border-color: #d4cebd; box-shadow: var(--qz-shadow); }
+.qz-card.is-correct { border-color: #b6dccb; }
+.qz-card.is-wrong { border-color: #e8c0b6; }
+.qz-card.is-recorded { border-color: #d6c49e; box-shadow: 0 4px 16px rgba(145, 87, 20, .065); }
+.qz-card-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin-bottom: 12px; }
+.qz-card-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.qz-num { margin-right: 1px; color: #1b4e43; font-size: 14px; font-weight: 800; letter-spacing: .035em; }
+.qz-badge { display: inline-flex; align-items: center; padding: 1.5px 8px; border-radius: 6px; font-size: 11.5px; font-weight: 800; line-height: 1.7; white-space: nowrap; }
+.qz-badge-single { background: #e5f1ed; color: #145e50; }
+.qz-badge-multi { background: #ececf7; color: #454c91; }
+.qz-badge-judge { background: #ebeff8; color: #3d5485; }
+.qz-badge-fill { background: #e7f2f3; color: #24636c; }
+.qz-badge-calc { background: #f8e7e1; color: #9b4a34; }
+.qz-badge-essay { background: #f4ebdc; color: #805621; }
+.qz-badge-noun { background: #f1e8f4; color: #744485; }
+.qz-badge-discuss { background: #f6eadf; color: #8b5126; }
+.qz-badge-other { background: #eef0ea; color: #5c6e63; }
+.qz-points { color: #8a8c7f; font-size: 11.5px; font-weight: 600; }
+.qz-card-flags { display: flex; flex-wrap: wrap; gap: 6px; }
+.qz-flag { padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 800; line-height: 1.65; }
+.qz-flag-ref { border: 1px solid #d7e3e7; background: #eef4f6; color: #576f77; }
+.qz-flag-ai { border: 1px solid #e5d2a9; background: #fff7e5; color: #855b1d; }
+.qz-stem {
+  margin: 0 0 16px; color: #1d332d; font-size: clamp(16.5px, 1.6vw, 18px); font-weight: 650;
+  line-height: 1.86; letter-spacing: .005em; overflow-wrap: anywhere;
+}
+.qz-stem p, .qz-option-text p, .qz-extra-body p, .qz-ref-rich p { display: inline; margin: 0; }
+.qz-stem p + p, .qz-option-text p + p { display: block; margin-top: 6px; }
+.qz-stem .math-block, .qz-option-text .math-block, .qz-extra-body .math-block, .qz-ref-rich .math-block { display: block; margin: 9px 0; overflow-x: auto; }
+.qz-stem img, .qz-option-text img, .qz-extra-body img, .qz-ref-rich img { max-width: 100%; height: auto; }
 
-  @media print {
-    body { background: #fff; }
-    .nav { display: none; }
-    .page { box-shadow: none; padding: 0; max-width: none; }
-    section.course > h1 { margin-top: 0; }
-    section.course { page-break-before: always; }
-    section.course:first-of-type { page-break-before: auto; }
-    h2, h3, h4 { page-break-after: avoid; }
-    li, p, blockquote { page-break-inside: avoid; }
-  }
-  @media (max-width: 640px) {
-    .page { padding: 0 16px 60px; }
-    section.course > h1 { font-size: 21px; }
-  }
-</style></head>
-<body><div class="page">
-<nav class="nav">
-  <button class="chip on" data-id="all">全部<span>2</span></button>
-  <button class="chip" data-id="demo_math">高等数学（示例）<span>1</span></button>
-  <button class="chip" data-id="demo_phy">大学物理（示例）<span>1</span></button>
-</nav>
-<section class="course" data-id="demo_math" data-name="高等数学（示例）">
-  <h1>高等数学（示例）</h1>
-  <div class="meta">1 个已交作业</div>
-<h2>教材知识点梳理（示例出版社《高等数学》（第 X 版））</h2>
-<h3>第一章 函数与极限</h3>
-<h4 class="k-core">核心知识点</h4>
-<ul><li>极限的四则运算法则与两个重要极限：<span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><munder><mrow><mi>lim</mi><mo>⁡</mo></mrow><mrow><mi>x</mi><mo>→</mo><mn>0</mn></mrow></munder><mstyle displaystyle="true" scriptlevel="0"><mfrac><mrow><mi>sin</mi><mo>⁡</mo><mi>x</mi></mrow><mi>x</mi></mfrac></mstyle><mo>=</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">\lim\limits_{x\to0}\dfrac{\sin x}{x}=1</annotation></semantics></math></span>，<span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><munder><mrow><mi>lim</mi><mo>⁡</mo></mrow><mrow><mi>x</mi><mo>→</mo><mi mathvariant="normal">∞</mi></mrow></munder><msup><mrow><mo fence="true">(</mo><mn>1</mn><mo>+</mo><mstyle displaystyle="true" scriptlevel="0"><mfrac><mn>1</mn><mi>x</mi></mfrac></mstyle><mo fence="true">)</mo></mrow><mi>x</mi></msup><mo>=</mo><mi>e</mi></mrow><annotation encoding="application/x-tex">\lim\limits_{x\to\infty}\left(1+\dfrac1x\right)^x=e</annotation></semantics></math></span>。</li><li>等价无穷小替换：<span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>x</mi><mo>→</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">x\to0</annotation></semantics></math></span> 时 <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>sin</mi><mo>⁡</mo><mi>x</mi><mo>∼</mo><mi>x</mi></mrow><annotation encoding="application/x-tex">\sin x\sim x</annotation></semantics></math></span>，<span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>ln</mi><mo>⁡</mo><mo stretchy="false">(</mo><mn>1</mn><mo>+</mo><mi>x</mi><mo stretchy="false">)</mo><mo>∼</mo><mi>x</mi></mrow><annotation encoding="application/x-tex">\ln(1+x)\sim x</annotation></semantics></math></span>，<span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1</mn><mo>−</mo><mi>cos</mi><mo>⁡</mo><mi>x</mi><mo>∼</mo><mstyle displaystyle="true" scriptlevel="0"><mfrac><msup><mi>x</mi><mn>2</mn></msup><mn>2</mn></mfrac></mstyle></mrow><annotation encoding="application/x-tex">1-\cos x\sim\dfrac{x^2}{2}</annotation></semantics></math></span>。</li></ul>
-<h4 class="k-key">重点</h4>
-<ul><li>用等价无穷小化简 <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mstyle displaystyle="true" scriptlevel="0"><mfrac><mn>0</mn><mn>0</mn></mfrac></mstyle></mrow><annotation encoding="application/x-tex">\dfrac{0}{0}</annotation></semantics></math></span> 型极限。</li><li>连续性与间断点分类。</li></ul>
-<h4 class="k-hard">难点</h4>
-<ul><li>含参极限的讨论，以及 <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mn>1</mn><mi mathvariant="normal">∞</mi></msup></mrow><annotation encoding="application/x-tex">1^\infty</annotation></semantics></math></span> 型极限的变形。</li></ul>
-<h4 class="k-exam">常见题型</h4>
-<ul><li>求 <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><munder><mrow><mi>lim</mi><mo>⁡</mo></mrow><mrow><mi>x</mi><mo>→</mo><mn>0</mn></mrow></munder><mstyle displaystyle="true" scriptlevel="0"><mfrac><mrow><mi>tan</mi><mo>⁡</mo><mi>x</mi><mo>−</mo><mi>sin</mi><mo>⁡</mo><mi>x</mi></mrow><msup><mi>x</mi><mn>3</mn></msup></mfrac></mstyle></mrow><annotation encoding="application/x-tex">\lim\limits_{x\to0}\dfrac{\tan x-\sin x}{x^3}</annotation></semantics></math></span> 这类需要展开到高阶的极限。</li></ul>
-<h2>知识点梳理</h2>
-<h3>多元函数微分学</h3>
-<ul><li>全微分：<span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="normal">d</mi><mi>z</mi><mo>=</mo><mstyle displaystyle="true" scriptlevel="0"><mfrac><mrow><mi mathvariant="normal">∂</mi><mi>z</mi></mrow><mrow><mi mathvariant="normal">∂</mi><mi>x</mi></mrow></mfrac></mstyle><mi mathvariant="normal">d</mi><mi>x</mi><mo>+</mo><mstyle displaystyle="true" scriptlevel="0"><mfrac><mrow><mi mathvariant="normal">∂</mi><mi>z</mi></mrow><mrow><mi mathvariant="normal">∂</mi><mi>y</mi></mrow></mfrac></mstyle><mi mathvariant="normal">d</mi><mi>y</mi></mrow><annotation encoding="application/x-tex">\mathrm{d}z=\dfrac{\partial z}{\partial x}\mathrm{d}x+\dfrac{\partial z}{\partial y}\mathrm{d}y</annotation></semantics></math></span>，可微的充分条件是偏导数连续。</li><li>复合函数求导用链式法则，<span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mstyle displaystyle="true" scriptlevel="0"><mfrac><mrow><mi mathvariant="normal">∂</mi><mi>z</mi></mrow><mrow><mi mathvariant="normal">∂</mi><mi>x</mi></mrow></mfrac></mstyle><mo>=</mo><mstyle displaystyle="true" scriptlevel="0"><mfrac><mrow><mi mathvariant="normal">∂</mi><mi>z</mi></mrow><mrow><mi mathvariant="normal">∂</mi><mi>u</mi></mrow></mfrac></mstyle><mstyle displaystyle="true" scriptlevel="0"><mfrac><mrow><mi mathvariant="normal">∂</mi><mi>u</mi></mrow><mrow><mi mathvariant="normal">∂</mi><mi>x</mi></mrow></mfrac></mstyle><mo>+</mo><mstyle displaystyle="true" scriptlevel="0"><mfrac><mrow><mi mathvariant="normal">∂</mi><mi>z</mi></mrow><mrow><mi mathvariant="normal">∂</mi><mi>v</mi></mrow></mfrac></mstyle><mstyle displaystyle="true" scriptlevel="0"><mfrac><mrow><mi mathvariant="normal">∂</mi><mi>v</mi></mrow><mrow><mi mathvariant="normal">∂</mi><mi>x</mi></mrow></mfrac></mstyle></mrow><annotation encoding="application/x-tex">\dfrac{\partial z}{\partial x}=\dfrac{\partial z}{\partial u}\dfrac{\partial u}{\partial x}+\dfrac{\partial z}{\partial v}\dfrac{\partial v}{\partial x}</annotation></semantics></math></span>。</li></ul>
-<h3>二重积分</h3>
-<ul><li>极坐标下 <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="normal">d</mi><mi>x</mi><mi mathvariant="normal">d</mi><mi>y</mi><mo>=</mo><mi>r</mi><mtext> </mtext><mi mathvariant="normal">d</mi><mi>r</mi><mi mathvariant="normal">d</mi><mi>θ</mi></mrow><annotation encoding="application/x-tex">\mathrm{d}x\mathrm{d}y=r\,\mathrm{d}r\mathrm{d}\theta</annotation></semantics></math></span>，遇到 <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi>x</mi><mn>2</mn></msup><mo>+</mo><msup><mi>y</mi><mn>2</mn></msup></mrow><annotation encoding="application/x-tex">x^2+y^2</annotation></semantics></math></span> 优先考虑。</li><li>交换积分次序前先画区域，写成 <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>a</mi><mo>≤</mo><mi>x</mi><mo>≤</mo><mi>b</mi><mo separator="true">,</mo><mtext> </mtext><msub><mi>φ</mi><mn>1</mn></msub><mo stretchy="false">(</mo><mi>x</mi><mo stretchy="false">)</mo><mo>≤</mo><mi>y</mi><mo>≤</mo><msub><mi>φ</mi><mn>2</mn></msub><mo stretchy="false">(</mo><mi>x</mi><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">a\le x\le b,\ \varphi_1(x)\le y\le\varphi_2(x)</annotation></semantics></math></span>。</li></ul>
-<h3>第三章 多元函数微分学（示例作业）（待批阅）</h3>
-<p><strong>1. 设 <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>z</mi><mo>=</mo><msup><mi>x</mi><mn>2</mn></msup><mi>y</mi><mo>+</mo><msup><mi>y</mi><mn>2</mn></msup></mrow><annotation encoding="application/x-tex">z=x^2y+y^2</annotation></semantics></math></span>，则 <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mstyle displaystyle="true" scriptlevel="0"><mfrac><mrow><mi mathvariant="normal">∂</mi><mi>z</mi></mrow><mrow><mi mathvariant="normal">∂</mi><mi>x</mi></mrow></mfrac></mstyle><mo>=</mo></mrow><annotation encoding="application/x-tex">\dfrac{\partial z}{\partial x}=</annotation></semantics></math></span>（ ）.</strong>（选择题，3 分）</p>
-<ul><li>A. <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>2</mn><mi>x</mi><mi>y</mi></mrow><annotation encoding="application/x-tex">2xy</annotation></semantics></math></span> ✅</li><li>B. <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi>x</mi><mn>2</mn></msup><mo>+</mo><mn>2</mn><mi>y</mi></mrow><annotation encoding="application/x-tex">x^2+2y</annotation></semantics></math></span></li><li>C. <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>2</mn><mi>x</mi><mo>+</mo><mi>y</mi></mrow><annotation encoding="application/x-tex">2x+y</annotation></semantics></math></span></li><li>D. <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi>x</mi><mn>2</mn></msup><mo>+</mo><mi>y</mi></mrow><annotation encoding="application/x-tex">x^2+y</annotation></semantics></math></span></li></ul>
-<blockquote>我的答案：A</blockquote>
-<p><strong>解析</strong>：对 <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>x</mi></mrow><annotation encoding="application/x-tex">x</annotation></semantics></math></span> 求偏导时把 <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>y</mi></mrow><annotation encoding="application/x-tex">y</annotation></semantics></math></span> 视为常数：<span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mstyle displaystyle="true" scriptlevel="0"><mfrac><mi mathvariant="normal">∂</mi><mrow><mi mathvariant="normal">∂</mi><mi>x</mi></mrow></mfrac></mstyle><mo stretchy="false">(</mo><msup><mi>x</mi><mn>2</mn></msup><mi>y</mi><mo stretchy="false">)</mo><mo>=</mo><mn>2</mn><mi>x</mi><mi>y</mi></mrow><annotation encoding="application/x-tex">\dfrac{\partial}{\partial x}(x^2y)=2xy</annotation></semantics></math></span>，<span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi>y</mi><mn>2</mn></msup></mrow><annotation encoding="application/x-tex">y^2</annotation></semantics></math></span> 的导数为 0，故结果为 <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>2</mn><mi>x</mi><mi>y</mi></mrow><annotation encoding="application/x-tex">2xy</annotation></semantics></math></span>，选 A。</p>
-<p><strong>知识点</strong>：偏导数、多元函数求导</p>
-<p><strong>2. 计算 <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mstyle scriptlevel="0" displaystyle="true"><mi>I</mi><mo>=</mo><msub><mo>∬</mo><mi>D</mi></msub><mfrac><mn>1</mn><msqrt><mrow><msup><mi>x</mi><mn>2</mn></msup><mo>+</mo><msup><mi>y</mi><mn>2</mn></msup></mrow></msqrt></mfrac><mtext> </mtext><mi mathvariant="normal">d</mi><mi>x</mi><mi mathvariant="normal">d</mi><mi>y</mi></mstyle></mrow><annotation encoding="application/x-tex">\displaystyle I=\iint_D\dfrac{1}{\sqrt{x^2+y^2}}\,\mathrm{d}x\mathrm{d}y</annotation></semantics></math></span>，其中 <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>D</mi><mo>:</mo><mn>1</mn><mo>≤</mo><msup><mi>x</mi><mn>2</mn></msup><mo>+</mo><msup><mi>y</mi><mn>2</mn></msup><mo>≤</mo><mn>4</mn><mo separator="true">,</mo><mtext> </mtext><mi>y</mi><mo>≥</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">D:1\le x^2+y^2\le 4,\ y\ge 0</annotation></semantics></math></span>.</strong>（计算题，10 分）</p>
-<p><strong>解析</strong>：用极坐标，<span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="normal">d</mi><mi>x</mi><mi mathvariant="normal">d</mi><mi>y</mi><mo>=</mo><mi>r</mi><mtext> </mtext><mi mathvariant="normal">d</mi><mi>r</mi><mi mathvariant="normal">d</mi><mi>θ</mi></mrow><annotation encoding="application/x-tex">\mathrm{d}x\mathrm{d}y=r\,\mathrm{d}r\mathrm{d}\theta</annotation></semantics></math></span>，被积函数为 <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mstyle displaystyle="true" scriptlevel="0"><mfrac><mn>1</mn><mi>r</mi></mfrac></mstyle></mrow><annotation encoding="application/x-tex">\dfrac1r</annotation></semantics></math></span>，两者相消：<div class="math-block"><span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mi>I</mi><mo>=</mo><msubsup><mo>∫</mo><mn>0</mn><mi>π</mi></msubsup><mi mathvariant="normal">d</mi><mi>θ</mi><msubsup><mo>∫</mo><mn>1</mn><mn>2</mn></msubsup><mfrac><mn>1</mn><mi>r</mi></mfrac><mo>⋅</mo><mi>r</mi><mtext> </mtext><mi mathvariant="normal">d</mi><mi>r</mi><mo>=</mo><mi>π</mi><mtext> </mtext><mo stretchy="false">(</mo><mn>2</mn><mo>−</mo><mn>1</mn><mo stretchy="false">)</mo><mo>=</mo><mi>π</mi><mi mathvariant="normal">.</mi></mrow><annotation encoding="application/x-tex">I=\int_0^{\pi}\mathrm{d}\theta\int_1^2\dfrac{1}{r}\cdot r\,\mathrm{d}r=\pi\,(2-1)=\pi.</annotation></semantics></math></span></div></p>
-<p><strong>知识点</strong>：极坐标下的二重积分、环形半圆域</p>
-<p><strong>3. 求微分方程 <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi>y</mi><mrow><mo mathvariant="normal">′</mo><mo mathvariant="normal">′</mo></mrow></msup><mo>−</mo><mn>4</mn><msup><mi>y</mi><mo mathvariant="normal" lspace="0em" rspace="0em">′</mo></msup><mo>+</mo><mn>4</mn><mi>y</mi><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">y&#x27;&#x27;-4y&#x27;+4y=0</annotation></semantics></math></span> 的通解.</strong>（解答题，12 分）</p>
-<p><strong>解析</strong>：特征方程 <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi>r</mi><mn>2</mn></msup><mo>−</mo><mn>4</mn><mi>r</mi><mo>+</mo><mn>4</mn><mo>=</mo><mo stretchy="false">(</mo><mi>r</mi><mo>−</mo><mn>2</mn><msup><mo stretchy="false">)</mo><mn>2</mn></msup><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">r^2-4r+4=(r-2)^2=0</annotation></semantics></math></span>，有二重根 <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>r</mi><mo>=</mo><mn>2</mn></mrow><annotation encoding="application/x-tex">r=2</annotation></semantics></math></span>，故通解为 <div class="math-block"><span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mi>y</mi><mo>=</mo><mo stretchy="false">(</mo><msub><mi>C</mi><mn>1</mn></msub><mo>+</mo><msub><mi>C</mi><mn>2</mn></msub><mi>x</mi><mo stretchy="false">)</mo><mtext> </mtext><msup><mi>e</mi><mrow><mn>2</mn><mi>x</mi></mrow></msup><mi mathvariant="normal">.</mi></mrow><annotation encoding="application/x-tex">y=(C_1+C_2x)\,e^{2x}.</annotation></semantics></math></span></div></p>
-<p><strong>知识点</strong>：二阶常系数齐次线性微分方程、特征根为二重根</p>
-</section>
-<section class="course" data-id="demo_phy" data-name="大学物理（示例）">
-  <h1>大学物理（示例）</h1>
-  <div class="meta">1 个已交作业</div>
-<h2>知识点梳理</h2>
-<h3>质点运动学</h3>
-<ul><li>速度 <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mover accent="true"><mi>v</mi><mo>⃗</mo></mover><mo>=</mo><mstyle displaystyle="true" scriptlevel="0"><mfrac><mrow><mi mathvariant="normal">d</mi><mover accent="true"><mi>r</mi><mo>⃗</mo></mover></mrow><mrow><mi mathvariant="normal">d</mi><mi>t</mi></mrow></mfrac></mstyle></mrow><annotation encoding="application/x-tex">\vec v=\dfrac{\mathrm{d}\vec r}{\mathrm{d}t}</annotation></semantics></math></span>，加速度 <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mover accent="true"><mi>a</mi><mo>⃗</mo></mover><mo>=</mo><mstyle displaystyle="true" scriptlevel="0"><mfrac><mrow><mi mathvariant="normal">d</mi><mover accent="true"><mi>v</mi><mo>⃗</mo></mover></mrow><mrow><mi mathvariant="normal">d</mi><mi>t</mi></mrow></mfrac></mstyle></mrow><annotation encoding="application/x-tex">\vec a=\dfrac{\mathrm{d}\vec v}{\mathrm{d}t}</annotation></semantics></math></span>。</li><li>匀变速直线运动：<span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>v</mi><mo>=</mo><msub><mi>v</mi><mn>0</mn></msub><mo>+</mo><mi>a</mi><mi>t</mi></mrow><annotation encoding="application/x-tex">v=v_0+at</annotation></semantics></math></span>，<span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>x</mi><mo>=</mo><msub><mi>x</mi><mn>0</mn></msub><mo>+</mo><msub><mi>v</mi><mn>0</mn></msub><mi>t</mi><mo>+</mo><mstyle displaystyle="true" scriptlevel="0"><mfrac><mn>1</mn><mn>2</mn></mfrac></mstyle><mi>a</mi><msup><mi>t</mi><mn>2</mn></msup></mrow><annotation encoding="application/x-tex">x=x_0+v_0t+\dfrac12at^2</annotation></semantics></math></span>。</li></ul>
-<h3>第一章 质点运动学（示例作业）（已完成）</h3>
-<p><strong>1. 一质点沿 <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>x</mi></mrow><annotation encoding="application/x-tex">x</annotation></semantics></math></span> 轴运动，位置 <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>x</mi><mo>=</mo><mn>3</mn><msup><mi>t</mi><mn>2</mn></msup><mo>+</mo><mn>2</mn><mi>t</mi></mrow><annotation encoding="application/x-tex">x=3t^2+2t</annotation></semantics></math></span>（SI 单位），则 <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>t</mi><mo>=</mo><mn>2</mn><mtext> </mtext><mi mathvariant="normal">s</mi></mrow><annotation encoding="application/x-tex">t=2\,\mathrm{s}</annotation></semantics></math></span> 时的速度大小为 ______.</strong>（填空题，2 分）</p>
-<blockquote>我的答案：<span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>14</mn><mtext> </mtext><mrow><mi mathvariant="normal">m</mi><mi mathvariant="normal">/</mi><mi mathvariant="normal">s</mi></mrow></mrow><annotation encoding="application/x-tex">14\ \mathrm{m/s}</annotation></semantics></math></span></blockquote>
-<p><strong>解析</strong>：<span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>v</mi><mo>=</mo><mstyle displaystyle="true" scriptlevel="0"><mfrac><mrow><mi mathvariant="normal">d</mi><mi>x</mi></mrow><mrow><mi mathvariant="normal">d</mi><mi>t</mi></mrow></mfrac></mstyle><mo>=</mo><mn>6</mn><mi>t</mi><mo>+</mo><mn>2</mn></mrow><annotation encoding="application/x-tex">v=\dfrac{\mathrm{d}x}{\mathrm{d}t}=6t+2</annotation></semantics></math></span>，代入 <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>t</mi><mo>=</mo><mn>2</mn></mrow><annotation encoding="application/x-tex">t=2</annotation></semantics></math></span> 得 <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>v</mi><mo>=</mo><mn>14</mn><mtext> </mtext><mrow><mi mathvariant="normal">m</mi><mi mathvariant="normal">/</mi><mi mathvariant="normal">s</mi></mrow></mrow><annotation encoding="application/x-tex">v=14\ \mathrm{m/s}</annotation></semantics></math></span>。</p>
-<p><strong>知识点</strong>：速度与位置的关系、导数求瞬时速度</p>
-<p><strong>2. 物体做匀速圆周运动时，下列物理量中保持不变的是（ ）.</strong>（选择题，3 分）</p>
-<ul><li>A. 速度</li><li>B. 速率 ✅</li><li>C. 加速度</li><li>D. 合外力</li></ul>
-<blockquote>我的答案：B</blockquote>
-<p><strong>解析</strong>：匀速圆周运动中速度方向不断改变、加速度与合外力始终指向圆心，只有速率 <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="normal">∣</mi><mover accent="true"><mi>v</mi><mo>⃗</mo></mover><mi mathvariant="normal">∣</mi></mrow><annotation encoding="application/x-tex">|\vec v|</annotation></semantics></math></span> 恒定，选 B。</p>
-<p><strong>知识点</strong>：匀速圆周运动、矢量与标量</p>
-</section>
-<div class="foot">导出于 2026/11/7 13:12:30 · 由学习通作业总览生成</div>
-</div>
+/* ---------- 选项与作答 ---------- */
+.qz-options { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.qz-card[data-kind="judge"] .qz-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.qz-option {
+  position: relative; display: flex; align-items: flex-start; gap: 11px; width: 100%; min-width: 0; max-width: 100%; padding: 11px 13px;
+  border: 1.5px solid #e2ddd1; border-radius: 12px; background: #fffefb; color: #273e36;
+  font-size: 15.5px; line-height: 1.72; text-align: left; cursor: pointer;
+  transition: border-color .16s ease, background .16s ease, box-shadow .16s ease;
+}
+.qz-option:hover:not(:disabled):not(.qz-option-static) { border-color: #84ae9f; background: #f8fcfa; box-shadow: 0 3px 10px rgba(27, 93, 76, .07); }
+.qz-option:disabled { cursor: default; }
+.qz-option-key {
+  flex: 0 0 29px; display: grid; place-items: center; width: 29px; height: 29px; margin-top: 1px;
+  border: 1px solid #e4dece; border-radius: 8px; background: #f3efe4; color: #52675e;
+  font-family: Georgia, "Times New Roman", serif; font-size: 14px; font-weight: 800; line-height: 1;
+  transition: background .16s, border-color .16s, color .16s;
+}
+.qz-option[data-key="对"] .qz-option-key, .qz-option[data-key="错"] .qz-option-key { font-family: inherit; font-size: 15px; }
+.qz-option-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.qz-option-text p { display: inline; margin: 0; }
+/* 很长的公式在窄屏容器内单独横向滚动，不撑破卡片或选项边框。 */
+.qz-stem, .qz-option-text, .qz-answer-full, .qz-extra-body, .qz-ref-rich, .qz-ref-answer, .qz-notes-body {
+  overflow-x: auto; overflow-y: hidden; scrollbar-width: thin;
+}
+.qz-option-mark { display: none; flex: 0 0 22px; place-items: center; width: 22px; height: 22px; margin-top: 3px; border-radius: 50%; color: #fff; font-size: 13px; font-weight: 900; line-height: 1; }
+.qz-option.is-picked { border-color: #3f9683; background: #f0f8f5; box-shadow: inset 0 0 0 1px rgba(63, 150, 131, .15); }
+.qz-option.is-picked .qz-option-key { border-color: #277e6c; background: #277e6c; color: #fff; }
+.qz-option.is-correct { border-color: #2c9176; background: #eff9f5; box-shadow: inset 0 0 0 1px rgba(45, 146, 119, .11); }
+.qz-option.is-correct .qz-option-key { border-color: #187762; background: #187762; color: #fff; }
+.qz-option.is-correct .qz-option-mark { display: grid; background: #187762; }
+.qz-option.is-correct .qz-option-mark::before { content: "✓"; }
+.qz-option.is-wrong { border-color: #cd7361; background: #fdf2ef; }
+.qz-option.is-wrong .qz-option-key { border-color: #b75545; background: #b75545; color: #fff; }
+.qz-option.is-wrong .qz-option-mark { display: grid; background: #b75545; }
+.qz-option.is-wrong .qz-option-mark::before { content: "×"; }
+.qz-options-static .qz-option { cursor: default; color: #455a51; }
+.qz-multi-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 9px 12px; margin-top: 12px; }
+.qz-submit {
+  min-height: 38px; padding: 7px 17px; border: 1px solid var(--qz-green); border-radius: 11px;
+  background: var(--qz-green); color: #fff; font-size: 13.5px; font-weight: 700; cursor: pointer;
+  box-shadow: 0 4px 12px rgba(15, 92, 77, .14); transition: background .17s, border-color .17s;
+}
+.qz-submit:hover:not(:disabled) { background: #0d4b3f; border-color: #0d4b3f; }
+.qz-submit:disabled { border-color: #d9d6ca; background: #eeeadf; color: #92998f; box-shadow: none; cursor: default; }
+.qz-multi-hint { color: #899388; font-size: 12px; }
+
+.qz-answer-panel {
+  display: none; margin-top: 14px; padding: 12px 14px; border: 1px solid #cbe0d6; border-radius: 12px;
+  background: #eff8f4; color: #1a4338; line-height: 1.68;
+}
+.qz-card.is-revealed .qz-answer-panel { display: block; }
+.qz-card.is-wrong .qz-answer-panel { border-color: #efc7bd; background: var(--qz-red-soft); color: #5e2e25; }
+.qz-answer-main { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.qz-answer-status { display: inline-flex; align-items: center; gap: 6px; flex: 0 0 auto; color: #176b57; font-size: 12.5px; font-weight: 800; white-space: nowrap; }
+.qz-answer-status::before { display: grid; place-items: center; width: 19px; height: 19px; border-radius: 50%; background: #177762; color: #fff; font-size: 11px; font-weight: 900; line-height: 1; }
+.qz-card.is-revealed:not(.is-correct):not(.is-wrong) .qz-answer-status { color: #3b6257; }
+.qz-card.is-revealed:not(.is-correct):not(.is-wrong) .qz-answer-status::before { content: "答"; background: #3b6257; }
+.qz-card.is-correct .qz-answer-status::before { content: "✓"; }
+.qz-card.is-wrong .qz-answer-status { color: #a24636; }
+.qz-card.is-wrong .qz-answer-status::before { content: "×"; background: #b95746; }
+.qz-answer-content { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; min-width: 0; }
+.qz-answer-tag { color: #877764; font-size: 11.5px; font-weight: 700; letter-spacing: .06em; }
+.qz-answer-content strong { color: #105d4c; font-family: Georgia, "Times New Roman", serif; font-size: 17px; font-weight: 800; }
+.qz-card.is-wrong .qz-answer-content strong { color: #9e4434; }
+.qz-answer-full { display: inline-block; max-width: 100%; color: #2c4a40; font-size: 14.5px; vertical-align: bottom; }
+.qz-answer-full p { display: inline; margin: 0; }
+.qz-card.is-wrong .qz-answer-full { color: #563e37; }
+.qz-answer-extra { margin-top: 11px; padding-top: 10px; border-top: 1px dashed rgba(111, 141, 128, .36); display: grid; gap: 8px; }
+.qz-answer-note { margin-top: 8px; color: #806640; font-size: 12.5px; line-height: 1.75; }
+.qz-extra { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; line-height: 1.78; }
+.qz-extra-label { flex: 0 0 auto; padding: 1px 6px; border-radius: 5px; background: rgba(15, 92, 77, .08); color: #527066; font-size: 10.5px; font-weight: 800; line-height: 1.75; white-space: nowrap; }
+.qz-extra-body { min-width: 0; color: #40574d; overflow-wrap: anywhere; }
+.qz-original .qz-extra-body { color: #506960; }
+.qz-answer-extra .qz-tags { margin-top: 1px; }
+
+/* ---------- 参考答案 / 解析 / 知识点 ---------- */
+.qz-ref-box { margin-top: 13px; }
+.qz-ref-box summary {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 15px;
+  border: 1px solid #d9d0ba; border-radius: 12px; background: #faf6ec; color: #704c20;
+  font-size: 14px; font-weight: 800; list-style: none; cursor: pointer; user-select: none;
+  transition: background .16s, border-color .16s;
+}
+.qz-ref-box summary::-webkit-details-marker { display: none; }
+.qz-ref-box summary:hover { border-color: #cdae75; background: #fcf8ee; }
+.qz-ref-box[open] summary { border-color: #d4c4a2; border-bottom-left-radius: 0; border-bottom-right-radius: 0; background: #f7f1e3; }
+.qz-ref-summary-main { display: inline-flex; align-items: center; gap: 8px; }
+.qz-ref-summary-main::before { content: "✎"; font-size: 16px; line-height: 1; color: #bd7c2d; }
+.qz-ref-hint { color: #9a8970; font-size: 12px; font-weight: 500; }
+.qz-ref-chevron { flex: 0 0 auto; width: 18px; height: 18px; color: #8e7757; transition: transform .2s ease; }
+.qz-ref-box[open] > summary .qz-ref-chevron, .qz-notes[open] > summary .qz-ref-chevron { transform: rotate(180deg); }
+.qz-ref-body { padding: 15px 18px 17px; border: 1px solid #d4c4a2; border-top: 0; border-radius: 0 0 12px 12px; background: #faf6ec; color: #2c372f; }
+.qz-ref-note { margin: 0 0 11px; padding: 8px 11px; border-left: 3px solid #d0a15c; border-radius: 0 8px 8px 0; background: rgba(217, 154, 63, .08); color: #755b38; font-size: 12.5px; line-height: 1.75; }
+.qz-ref-block + .qz-ref-block { margin-top: 11px; padding-top: 11px; border-top: 1px dashed #d8ccb2; }
+.qz-ref-label { margin-bottom: 4px; color: #887558; font-size: 11px; font-weight: 800; letter-spacing: .08em; }
+.qz-ref-rich { color: #303e34; font-size: 15px; line-height: 1.93; overflow-wrap: anywhere; }
+.qz-ref-rich .math-block { margin: 9px 0; }
+.qz-ref-answer { color: #145e50; font-weight: 650; }
+.qz-self-lead { margin-top: 12px; color: #887047; font-size: 12.5px; line-height: 1.75; }
+.qz-self-review { margin-top: 14px; padding: 12px 14px; border: 1px solid #d9c8a3; border-radius: 12px; background: #fcf7eb; color: #5c4b30; }
+.qz-self-copy { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 10px; font-size: 13px; line-height: 1.75; }
+.qz-self-copy strong { color: #6e4a18; font-size: 13.5px; white-space: nowrap; }
+.qz-self-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.qz-self-btn {
+  min-height: 36px; padding: 6px 16px; border: 1px solid #c8b690; border-radius: 999px;
+  background: #fffdf6; color: #4e644f; font-size: 13px; font-weight: 700; cursor: pointer;
+}
+.qz-self-btn:hover { border-color: #7faa98; background: #f4fbf8; }
+.qz-self-btn.is-on { border-color: #1c7c68; background: #1c7c68; color: #fff; box-shadow: 0 3px 9px rgba(15, 92, 77, .15); }
+.qz-self-btn-wrong.is-on { border-color: #b95746; background: #b95746; color: #fff; box-shadow: 0 3px 9px rgba(150, 61, 45, .17); }
+.qz-self-hint { margin-top: 8px; color: #8c806a; font-size: 11.5px; line-height: 1.65; }
+.qz-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 11px; }
+.qz-tag { padding: 2px 8px; border-radius: 999px; background: #e9f1ec; color: #42675a; font-size: 11.5px; font-weight: 600; line-height: 1.65; }
+
+/* ---------- 知识点梳理 ---------- */
+.qz-notes { margin: 0 0 12px; }
+.qz-notes > summary {
+  display: flex; align-items: center; gap: 8px; padding: 10px 14px; border: 1px solid #d9d0ba; border-radius: 12px;
+  background: #faf6ec; color: #704c20; cursor: pointer; list-style: none; font-size: 13.5px; font-weight: 800;
+}
+.qz-notes > summary::-webkit-details-marker { display: none; }
+.qz-notes > summary:hover { border-color: #cdae75; background: #fcf8ee; }
+.qz-notes[open] > summary { border-radius: 12px 12px 0 0; border-color: #d4c4a2; background: #f7f1e3; }
+.qz-notes-main::before { content: "▤"; margin-right: 6px; color: #bd7c2d; font-size: 14px; }
+.qz-notes-hint { margin-left: auto; color: #9a8970; font-size: 11.5px; font-weight: 500; }
+.qz-notes-body { padding: 15px 18px 17px; border: 1px solid #d4c4a2; border-top: 0; border-radius: 0 0 12px 12px; background: #faf6ec; color: #33473d; font-size: 14px; line-height: 1.9; overflow-wrap: anywhere; }
+.qz-notes-body h1, .qz-notes-body h2 { margin: 13px 0 6px; color: #1d5144; font-family: "Noto Serif SC", "Songti SC", "STSong", serif; font-size: 18px; line-height: 1.55; }
+.qz-notes-body h3 { margin: 12px 0 5px; color: #38594e; font-size: 15px; }
+.qz-notes-body h4 { margin: 11px 0 4px; color: #77551e; font-size: 13.5px; }
+.qz-notes-body h1:first-child, .qz-notes-body h2:first-child, .qz-notes-body h3:first-child { margin-top: 0; }
+.qz-notes-body p { margin: 0 0 8px; }
+.qz-notes-body ul { margin: 4px 0 11px 20px; padding: 0; }
+.qz-notes-body li { margin: 3px 0; }
+.qz-notes-body li::marker { color: #b19a73; }
+.qz-notes-body blockquote { margin: 8px 0; padding: 7px 12px; border-left: 3px solid #c9a368; border-radius: 0 7px 7px 0; background: #f4ecdc; color: #65563f; }
+.qz-notes-body .math-block { margin: 10px 0; overflow-x: auto; }
+.qz-notes-body math { font-size: 1.04em; }
+
+/* ---------- 空状态 ---------- */
+.qz-empty { margin: 30px 0 0; padding: 48px 24px; border: 1px dashed #cdc5b1; border-radius: 18px; background: rgba(255, 253, 248, .68); text-align: center; }
+.qz-empty-icon { display: grid; place-items: center; width: 58px; height: 58px; margin: 0 auto 13px; border-radius: 50%; background: #ebe5d6; color: #8e7854; font-family: Georgia, serif; font-size: 28px; font-weight: 800; }
+.qz-empty h3 { margin: 0 0 7px; color: #30483f; font-family: "Noto Serif SC", "Songti SC", serif; font-size: 22px; }
+.qz-empty p { margin: 0 0 17px; color: var(--qz-muted); font-size: 14px; }
+
+/* ---------- 响应式 ---------- */
+@media (max-width: 760px) {
+  .qz-toolbar { margin: 0 -16px; padding: 12px 16px; }
+  .qz-toolbar-inner { gap: 10px; }
+  .qz-filters { width: 100%; gap: 8px; }
+  .qz-filter-row { gap: 5px; }
+  .qz-filter-label { width: 100%; margin-bottom: -1px; }
+  .qz-chip { min-height: 34px; padding: 5px 10px; font-size: 12.5px; }
+  .qz-select { width: 100%; max-width: none; height: 36px; }
+  .qz-tools { width: 100%; justify-content: flex-start; gap: 6px; }
+  .qz-search { flex: 1 1 100%; }
+  .qz-search input { width: 100%; }
+  .qz-action { flex: 1 1 auto; padding: 8px 10px; }
+  .qz-progress-card { flex-wrap: wrap; gap: 9px 13px; margin-top: 17px; padding: 13px 15px; border-radius: 14px; }
+  .qz-progress-track { order: 3; flex: 1 0 100%; height: 8px; }
+  .qz-progress-side { flex-wrap: wrap; margin-left: auto; gap: 2px 10px; font-size: 12px; }
+  .qz-progress-side .qz-accuracy { padding-left: 10px; }
+  .qz-course { margin-top: 25px; }
+  .qz-course-head { margin-bottom: 12px; }
+  .qz-course-title-row { gap: 4px 10px; }
+  .qz-assignment { margin-top: 18px; }
+  .qz-asg-title { gap: 5px; font-size: 13.5px; }
+  .qz-card { padding: 18px 16px 17px; border-radius: 16px; }
+  .qz-card-head { margin-bottom: 10px; }
+  .qz-stem { margin-bottom: 13px; line-height: 1.82; }
+  .qz-option { gap: 9px; padding: 10px 10px; border-radius: 11px; font-size: 15px; }
+  .qz-option-key { flex-basis: 27px; width: 27px; height: 27px; border-radius: 7px; font-size: 13px; }
+  .qz-answer-panel { padding: 11px 12px; }
+  .qz-self-review { padding: 11px 12px; }
+  .qz-self-copy { flex-direction: column; gap: 3px; }
+  .qz-answer-main { gap: 4px 8px; }
+  .qz-extra { flex-direction: column; gap: 2px; }
+  .qz-ref-box summary { padding: 11px 12px; }
+  .qz-ref-hint { display: none; }
+  .qz-ref-body { padding: 13px 12px 14px; }
+  .qz-ref-rich { font-size: 14.5px; line-height: 1.9; }
+  .qz-notes-body { padding: 13px 12px 14px; }
+  .qz-notes-hint { display: none; }
+  .qz-empty { padding: 36px 18px; border-radius: 16px; }
+}
+@media (max-width: 390px) {
+  .qz-action { font-size: 12.5px; gap: 4px; }
+  .qz-num { font-size: 13px; }
+  .qz-flag { font-size: 10.5px; padding: 1px 6px; }
+  .qz-card[data-kind="judge"] .qz-options { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .qz-app *, .qz-app *::before, .qz-app *::after { transition: none !important; animation: none !important; }
+}
+@media print {
+  .qz-toolbar, .qz-progress-card, .qz-empty { display: none !important; }
+  .qz-self-review, .qz-self-lead { display: none !important; }
+  .qz-card { box-shadow: none; break-inside: avoid; page-break-inside: avoid; }
+  .qz-ref-box summary { display: none; }
+  .qz-ref-body { border-radius: 8px; border-top: 1px solid #d4c4a2; }
+  .qz-notes-body { border-radius: 8px; }
+}
+
+/* ------------------------------------------------------------------
+ * 离线导出 HTML 的页面外壳
+ * ------------------------------------------------------------------ */
+html:has(body.export-page) { scroll-behavior: smooth; }
+body.export-page {
+  margin: 0; min-width: 300px; color: var(--qz-ink);
+  font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", "Hiragino Sans GB", system-ui, sans-serif;
+  line-height: 1.6; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
+  background:
+    radial-gradient(circle at 8% 10%, rgba(214, 156, 81, .09), transparent 30rem),
+    linear-gradient(180deg, #f4f0e6 0%, #f7f4ec 46%, #f1ede3 100%);
+}
+.export-hero {
+  position: relative; overflow: hidden; color: #fbf6e9;
+  background:
+    radial-gradient(ellipse at 84% 6%, rgba(244, 194, 112, .21), transparent 49%),
+    radial-gradient(ellipse at 3% 100%, rgba(53, 139, 117, .24), transparent 47%),
+    linear-gradient(125deg, #123c35 0%, #0d2f2b 53%, #163e36 100%);
+}
+.export-hero::before {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background-image: linear-gradient(rgba(255, 255, 255, .035) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, .035) 1px, transparent 1px);
+  background-size: 44px 44px;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 35%, #000 88%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 35%, #000 88%, transparent);
+}
+.export-hero::after {
+  content: ""; position: absolute; width: 460px; height: 460px; right: -140px; top: -190px; border-radius: 50%;
+  border: 1px solid rgba(255, 224, 169, .13);
+  background: radial-gradient(circle at 36% 38%, rgba(244, 194, 112, .19), rgba(206, 148, 65, .06) 48%, transparent 70%);
+  pointer-events: none;
+}
+.export-hero-inner { position: relative; z-index: 1; max-width: 1120px; margin: 0 auto; padding: 54px 26px 26px; }
+.export-eyebrow { display: inline-flex; align-items: center; gap: 9px; color: #f2c987; font-size: 12.5px; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; }
+.export-eyebrow svg { width: 17px; height: 17px; }
+.export-hero h1 {
+  margin: 17px 0 15px; color: #fffaf0; font-family: "Noto Serif SC", "Songti SC", "STSong", "SimSun", serif;
+  font-size: clamp(38px, 6vw, 64px); font-weight: 900; line-height: 1.24; letter-spacing: .035em; text-wrap: balance;
+}
+.export-hero h1 .accent { color: #f4c77f; }
+.export-lead { max-width: 680px; margin: 0; color: #cbdad4; font-size: clamp(15px, 1.7vw, 17.5px); line-height: 1.9; }
+.export-tags { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 24px; }
+.export-tag { display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px; border: 1px solid rgba(255, 236, 204, .2); border-radius: 8px; background: rgba(255, 255, 255, .055); color: #f4ebda; font-size: 13px; font-weight: 600; letter-spacing: .02em; }
+.export-tag::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: #e8ad57; }
+.export-stamp {
+  position: absolute; right: 46px; top: 58px; z-index: 1; width: 92px; padding: 17px 12px 11px;
+  border: 2px solid rgba(241, 185, 100, .68); border-radius: 15px; background: rgba(13, 51, 44, .58);
+  box-shadow: inset 0 0 0 4px rgba(240, 185, 100, .08); color: #f4c77f;
+  font-family: "Noto Serif SC", "Songti SC", "STSong", serif; font-size: 29px; font-weight: 900; line-height: 1.23; letter-spacing: .12em;
+  text-align: center; transform: rotate(4deg); opacity: .94;
+}
+.export-stamp small { display: block; margin-top: 7px; color: #d8bb8b; font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 7.5px; font-weight: 700; line-height: 1.5; letter-spacing: .11em; }
+.export-stats { position: relative; z-index: 1; display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; max-width: 1120px; margin: 0 auto; padding: 0 26px 31px; }
+.export-stat { display: flex; align-items: baseline; gap: 10px; padding: 14px 18px; border: 1px solid rgba(255, 255, 255, .125); border-radius: 14px; background: rgba(255, 255, 255, .055); }
+.export-stat strong { color: #ffd899; font-family: Georgia, "Times New Roman", serif; font-size: clamp(26px, 3vw, 34px); font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+.export-stat span { color: #d1ded8; font-size: 13px; letter-spacing: .02em; }
+.export-main { max-width: 1120px; margin: 0 auto; padding: 0 26px 58px; }
+.export-foot { margin: 46px 0 0; padding-top: 18px; border-top: 1px solid rgba(57, 78, 66, .14); color: #87938b; font-size: 12px; line-height: 1.9; text-align: center; letter-spacing: .025em; }
+@media (max-width: 880px) {
+  .export-stamp { right: 27px; top: 47px; transform: scale(.9) rotate(4deg); transform-origin: top right; }
+}
+@media (max-width: 760px) {
+  .export-hero-inner { padding: 37px 18px 23px; }
+  .export-hero h1 { margin-top: 13px; font-size: clamp(28px, 8.7vw, 42px); letter-spacing: .015em; }
+  .export-stamp { display: none; }
+  .export-lead { font-size: 15px; }
+  .export-tags { margin-top: 19px; gap: 7px; }
+  .export-tag { padding: 5px 9px; font-size: 12px; }
+  .export-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; padding: 0 18px 23px; }
+  .export-stat { padding: 11px 13px; gap: 8px; border-radius: 12px; }
+  .export-stat span { font-size: 12px; }
+  .export-main { padding: 0 16px 44px; }
+}
+@media print {
+  body.export-page { background: #fff !important; }
+  .export-hero { background: #fff !important; color: #111; border-bottom: 2px solid #222; }
+  .export-hero::before, .export-hero::after, .export-stamp { display: none !important; }
+  .export-hero-inner { max-width: none; padding: 0 0 12px; }
+  .export-hero h1 { color: #111; font-size: 32px; margin: 8px 0; }
+  .export-hero h1 .accent { color: #111; }
+  .export-eyebrow, .export-lead, .export-tag, .export-stat span { color: #333 !important; }
+  .export-tag, .export-stat { border-color: #aaa; background: #fff; }
+  .export-stats { max-width: none; padding: 0 0 10px; gap: 8px; }
+  .export-stat { padding: 7px 10px; }
+  .export-stat strong { color: #111; font-size: 22px; }
+  .export-main { max-width: none; padding: 0; }
+  .export-foot { color: #555; }
+}
+
+</style>
+</head>
+<body class="export-page">
+<header class="export-hero">
+  <div class="export-hero-inner">
+    <div class="export-eyebrow">
+      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 2.8c.45 5.09 3.41 8.15 8.4 8.9-4.99.75-7.95 3.81-8.4 8.9-.45-5.09-3.41-8.15-8.4-8.9 4.99-.75 7.95-3.81 8.4-8.9Z" stroke="currentColor" stroke-width="1.45" stroke-linejoin="round"/></svg>
+      学习通 · 题库自测 · 离线复习
+    </div>
+    <h1>学习通题库<span class="accent"> · </span>自测复习</h1>
+    <p class="export-lead">先凭记忆作答，再核对答案。有官方答案或 AI 参考答案的题会自动判分；未公布答案的题也可作答，再对照 AI 解析自评，自评错误同样进入「只看错题」。</p>
+    <div class="export-tags">
+      <span class="export-tag">自动判分 4 题</span>
+      <span class="export-tag">AI 解析自评 0 题</span>
+      <span class="export-tag">按课程 / 题型筛选</span>
+      <span class="export-tag">错题筛选 + 自测进度</span>
+      <span class="export-tag">单文件 · 可离线使用</span>
+    </div>
+  </div>
+  <div class="export-stamp" aria-hidden="true">自<br>测<br>复<br>习<small>REVIEW</small></div>
+  <div class="export-stats" aria-label="题库导出概况">
+    <div class="export-stat"><strong>2</strong><span>门课</span></div>
+    <div class="export-stat"><strong>2</strong><span>个作业</span></div>
+    <div class="export-stat"><strong>7</strong><span>道题</span></div>
+    <div class="export-stat"><strong>4</strong><span>道可作答</span></div>
+  </div>
+</header>
+<main class="export-main">
+  <div id="quizRoot"></div>
+  <div class="export-foot">导出于 2026/12/18 18:35:13 · 由学习通作业总览生成 · 本文件不包含账号、Cookie 或个人信息</div>
+</main>
 <script>
-document.querySelectorAll('.chip').forEach(function (chip) {
-  chip.addEventListener('click', function () {
-    document.querySelectorAll('.chip').forEach(function (c) { c.classList.toggle('on', c === chip); });
-    var id = chip.getAttribute('data-id');
-    document.querySelectorAll('section.course').forEach(function (s) {
-      s.hidden = id !== 'all' && s.getAttribute('data-id') !== id;
+window.QUIZ_DATA = {"courses":[{"id":"demo_math","name":"高等数学（示例）","assignments":[{"id":"a1","title":"第一章自测练习（示例）","status":"已完成","questions":[{"id":"demo_math|a1|demo1","qid":"demo1","no":1,"typeLabel":"单选题","typeTone":"single","kind":"single","score":"3","options":[{"key":"A","textHtml":"\u003cp>\u003cspan class=\"katex\">\u003cmath xmlns=\"http://www.w3.org/1998/Math/MathML\">\u003csemantics>\u003cmrow>\u003cmn>2\u003c/mn>\u003cmi>x\u003c/mi>\u003cmi>y\u003c/mi>\u003c/mrow>\u003cannotation encoding=\"application/x-tex\">2xy\u003c/annotation>\u003c/semantics>\u003c/math>\u003c/span>\u003c/p>","correct":true},{"key":"B","textHtml":"\u003cp>\u003cspan class=\"katex\">\u003cmath xmlns=\"http://www.w3.org/1998/Math/MathML\">\u003csemantics>\u003cmrow>\u003cmsup>\u003cmi>x\u003c/mi>\u003cmn>2\u003c/mn>\u003c/msup>\u003cmo>+\u003c/mo>\u003cmn>2\u003c/mn>\u003cmi>y\u003c/mi>\u003c/mrow>\u003cannotation encoding=\"application/x-tex\">x^2+2y\u003c/annotation>\u003c/semantics>\u003c/math>\u003c/span>\u003c/p>","correct":false},{"key":"C","textHtml":"\u003cp>\u003cspan class=\"katex\">\u003cmath xmlns=\"http://www.w3.org/1998/Math/MathML\">\u003csemantics>\u003cmrow>\u003cmn>2\u003c/mn>\u003cmi>x\u003c/mi>\u003cmo>+\u003c/mo>\u003cmi>y\u003c/mi>\u003c/mrow>\u003cannotation encoding=\"application/x-tex\">2x+y\u003c/annotation>\u003c/semantics>\u003c/math>\u003c/span>\u003c/p>","correct":false},{"key":"D","textHtml":"\u003cp>\u003cspan class=\"katex\">\u003cmath xmlns=\"http://www.w3.org/1998/Math/MathML\">\u003csemantics>\u003cmrow>\u003cmsup>\u003cmi>x\u003c/mi>\u003cmn>2\u003c/mn>\u003c/msup>\u003cmo>+\u003c/mo>\u003cmi>y\u003c/mi>\u003c/mrow>\u003cannotation encoding=\"application/x-tex\">x^2+y\u003c/annotation>\u003c/semantics>\u003c/math>\u003c/span>\u003c/p>","correct":false}],"correctKeys":["A"],"correctText":"","tags":["偏导数","把另一变量看作常数"],"searchText":"单选题 设 $z=x^2y+y^2$，则 $\\dfrac{\\partial z}{\\partial x}=$（ ） A :2xy; 对 $x$ 求偏导时把 $y$ 看作常数：$\\dfrac{\\partial}{\\partial x}(x^2y)=2xy$，$y^2$ 的导数为 0。 偏导数 把另一变量看作常数  A $2xy$ B $x^2+2y$ C $2x+y$ D $x^2+y$","stemHtml":"\u003cp>设 \u003cspan class=\"katex\">\u003cmath xmlns=\"http://www.w3.org/1998/Math/MathML\">\u003csemantics>\u003cmrow>\u003cmi>z\u003c/mi>\u003cmo>=\u003c/mo>\u003cmsup>\u003cmi>x\u003c/mi>\u003cmn>2\u003c/mn>\u003c/msup>\u003cmi>y\u003c/mi>\u003cmo>+\u003c/mo>\u003cmsup>\u003cmi>y\u003c/mi>\u003cmn>2\u003c/mn>\u003c/msup>\u003c/mrow>\u003cannotation encoding=\"application/x-tex\">z=x^2y+y^2\u003c/annotation>\u003c/semantics>\u003c/math>\u003c/span>，则 \u003cspan class=\"katex\">\u003cmath xmlns=\"http://www.w3.org/1998/Math/MathML\">\u003csemantics>\u003cmrow>\u003cmstyle displaystyle=\"true\" scriptlevel=\"0\">\u003cmfrac>\u003cmrow>\u003cmi mathvariant=\"normal\">∂\u003c/mi>\u003cmi>z\u003c/mi>\u003c/mrow>\u003cmrow>\u003cmi mathvariant=\"normal\">∂\u003c/mi>\u003cmi>x\u003c/mi>\u003c/mrow>\u003c/mfrac>\u003c/mstyle>\u003cmo>=\u003c/mo>\u003c/mrow>\u003cannotation encoding=\"application/x-tex\">\\dfrac{\\partial z}{\\partial x}=\u003c/annotation>\u003c/semantics>\u003c/math>\u003c/span>（ ）\u003c/p>","myAnswerHtml":"\u003cp>A :2xy;\u003c/p>","analysisHtml":"\u003cp>对 \u003cspan class=\"katex\">\u003cmath xmlns=\"http://www.w3.org/1998/Math/MathML\">\u003csemantics>\u003cmrow>\u003cmi>x\u003c/mi>\u003c/mrow>\u003cannotation encoding=\"application/x-tex\">x\u003c/annotation>\u003c/semantics>\u003c/math>\u003c/span> 求偏导时把 \u003cspan class=\"katex\">\u003cmath xmlns=\"http://www.w3.org/1998/Math/MathML\">\u003csemantics>\u003cmrow>\u003cmi>y\u003c/mi>\u003c/mrow>\u003cannotation encoding=\"application/x-tex\">y\u003c/annotation>\u003c/semantics>\u003c/math>\u003c/span> 看作常数：\u003cspan class=\"katex\">\u003cmath xmlns=\"http://www.w3.org/1998/Math/MathML\">\u003csemantics>\u003cmrow>\u003cmstyle displaystyle=\"true\" scriptlevel=\"0\">\u003cmfrac>\u003cmi mathvariant=\"normal\">∂\u003c/mi>\u003cmrow>\u003cmi mathvariant=\"normal\">∂\u003c/mi>\u003cmi>x\u003c/mi>\u003c/mrow>\u003c/mfrac>\u003c/mstyle>\u003cmo stretchy=\"false\">(\u003c/mo>\u003cmsup>\u003cmi>x\u003c/mi>\u003cmn>2\u003c/mn>\u003c/msup>\u003cmi>y\u003c/mi>\u003cmo stretchy=\"false\">)\u003c/mo>\u003cmo>=\u003c/mo>\u003cmn>2\u003c/mn>\u003cmi>x\u003c/mi>\u003cmi>y\u003c/mi>\u003c/mrow>\u003cannotation encoding=\"application/x-tex\">\\dfrac{\\partial}{\\partial x}(x^2y)=2xy\u003c/annotation>\u003c/semantics>\u003c/math>\u003c/span>，\u003cspan class=\"katex\">\u003cmath xmlns=\"http://www.w3.org/1998/Math/MathML\">\u003csemantics>\u003cmrow>\u003cmsup>\u003cmi>y\u003c/mi>\u003cmn>2\u003c/mn>\u003c/msup>\u003c/mrow>\u003cannotation encoding=\"application/x-tex\">y^2\u003c/annotation>\u003c/semantics>\u003c/math>\u003c/span> 的导数为 0。\u003c/p>","correctTextHtml":"","aiKeys":[]},{"id":"demo_math|a1|demo2","qid":"demo2","no":2,"typeLabel":"多选题","typeTone":"multi","kind":"multi","score":"4","options":[{"key":"A","textHtml":"\u003cp>\u003cspan class=\"katex\">\u003cmath xmlns=\"http://www.w3.org/1998/Math/MathML\">\u003csemantics>\u003cmrow>\u003cmo>∫\u003c/mo>\u003cmo stretchy=\"false\">[\u003c/mo>\u003cmi>f\u003c/mi>\u003cmo stretchy=\"false\">(\u003c/mo>\u003cmi>x\u003c/mi>\u003cmo stretchy=\"false\">)\u003c/mo>\u003cmo>+\u003c/mo>\u003cmi>g\u003c/mi>\u003cmo stretchy=\"false\">(\u003c/mo>\u003cmi>x\u003c/mi>\u003cmo stretchy=\"false\">)\u003c/mo>\u003cmo stretchy=\"false\">]\u003c/mo>\u003cmi>d\u003c/mi>\u003cmi>x\u003c/mi>\u003cmo>=\u003c/mo>\u003cmo>∫\u003c/mo>\u003cmi>f\u003c/mi>\u003cmo stretchy=\"false\">(\u003c/mo>\u003cmi>x\u003c/mi>\u003cmo stretchy=\"false\">)\u003c/mo>\u003cmi>d\u003c/mi>\u003cmi>x\u003c/mi>\u003cmo>+\u003c/mo>\u003cmo>∫\u003c/mo>\u003cmi>g\u003c/mi>\u003cmo stretchy=\"false\">(\u003c/mo>\u003cmi>x\u003c/mi>\u003cmo stretchy=\"false\">)\u003c/mo>\u003cmi>d\u003c/mi>\u003cmi>x\u003c/mi>\u003c/mrow>\u003cannotation encoding=\"application/x-tex\">\\int [f(x)+g(x)]dx=\\int f(x)dx+\\int g(x)dx\u003c/annotation>\u003c/semantics>\u003c/math>\u003c/span>\u003c/p>","correct":true},{"key":"B","textHtml":"\u003cp>\u003cspan class=\"katex\">\u003cmath xmlns=\"http://www.w3.org/1998/Math/MathML\">\u003csemantics>\u003cmrow>\u003cmo>∫\u003c/mo>\u003cmi>k\u003c/mi>\u003cmi>f\u003c/mi>\u003cmo stretchy=\"false\">(\u003c/mo>\u003cmi>x\u003c/mi>\u003cmo stretchy=\"false\">)\u003c/mo>\u003cmi>d\u003c/mi>\u003cmi>x\u003c/mi>\u003cmo>=\u003c/mo>\u003cmi>k\u003c/mi>\u003cmo>∫\u003c/mo>\u003cmi>f\u003c/mi>\u003cmo stretchy=\"false\">(\u003c/mo>\u003cmi>x\u003c/mi>\u003cmo stretchy=\"false\">)\u003c/mo>\u003cmi>d\u003c/mi>\u003cmi>x\u003c/mi>\u003c/mrow>\u003cannotation encoding=\"application/x-tex\">\\int kf(x)dx=k\\int f(x)dx\u003c/annotation>\u003c/semantics>\u003c/math>\u003c/span>（\u003cspan class=\"katex\">\u003cmath xmlns=\"http://www.w3.org/1998/Math/MathML\">\u003csemantics>\u003cmrow>\u003cmi>k\u003c/mi>\u003c/mrow>\u003cannotation encoding=\"application/x-tex\">k\u003c/annotation>\u003c/semantics>\u003c/math>\u003c/span> 为常数）\u003c/p>","correct":true},{"key":"C","textHtml":"\u003cp>\u003cspan class=\"katex\">\u003cmath xmlns=\"http://www.w3.org/1998/Math/MathML\">\u003csemantics>\u003cmrow>\u003cmo stretchy=\"false\">(\u003c/mo>\u003cmo>∫\u003c/mo>\u003cmi>f\u003c/mi>\u003cmo stretchy=\"false\">(\u003c/mo>\u003cmi>x\u003c/mi>\u003cmo stretchy=\"false\">)\u003c/mo>\u003cmi>d\u003c/mi>\u003cmi>x\u003c/mi>\u003cmsup>\u003cmo stretchy=\"false\">)\u003c/mo>\u003cmo mathvariant=\"normal\" lspace=\"0em\" rspace=\"0em\">′\u003c/mo>\u003c/msup>\u003cmo>=\u003c/mo>\u003cmi>f\u003c/mi>\u003cmo stretchy=\"false\">(\u003c/mo>\u003cmi>x\u003c/mi>\u003cmo stretchy=\"false\">)\u003c/mo>\u003c/mrow>\u003cannotation encoding=\"application/x-tex\">(\\int f(x)dx)&#x27;=f(x)\u003c/annotation>\u003c/semantics>\u003c/math>\u003c/span>\u003c/p>","correct":true},{"key":"D","textHtml":"\u003cp>\u003cspan class=\"katex\">\u003cmath xmlns=\"http://www.w3.org/1998/Math/MathML\">\u003csemantics>\u003cmrow>\u003cmo>∫\u003c/mo>\u003cmi>f\u003c/mi>\u003cmo stretchy=\"false\">(\u003c/mo>\u003cmi>x\u003c/mi>\u003cmo stretchy=\"false\">)\u003c/mo>\u003cmi>g\u003c/mi>\u003cmo stretchy=\"false\">(\u003c/mo>\u003cmi>x\u003c/mi>\u003cmo stretchy=\"false\">)\u003c/mo>\u003cmi>d\u003c/mi>\u003cmi>x\u003c/mi>\u003cmo>=\u003c/mo>\u003cmo>∫\u003c/mo>\u003cmi>f\u003c/mi>\u003cmo stretchy=\"false\">(\u003c/mo>\u003cmi>x\u003c/mi>\u003cmo stretchy=\"false\">)\u003c/mo>\u003cmi>d\u003c/mi>\u003cmi>x\u003c/mi>\u003cmo>⋅\u003c/mo>\u003cmo>∫\u003c/mo>\u003cmi>g\u003c/mi>\u003cmo stretchy=\"false\">(\u003c/mo>\u003cmi>x\u003c/mi>\u003cmo stretchy=\"false\">)\u003c/mo>\u003cmi>d\u003c/mi>\u003cmi>x\u003c/mi>\u003c/mrow>\u003cannotation encoding=\"application/x-tex\">\\int f(x)g(x)dx=\\int f(x)dx\\cdot\\int g(x)dx\u003c/annotation>\u003c/semantics>\u003c/math>\u003c/span>\u003c/p>","correct":false}],"correctKeys":["A","B","C"],"correctText":"","tags":["不定积分的线性性质"],"searchText":"多选题 下列各式中，属于不定积分基本性质的选项有（ ） ABC 不定积分对加减法和数乘满足线性性质，求导与积分互为逆运算；乘积的积分一般不能拆成两个积分的乘积。 不定积分的线性性质  A $\\int [f(x)+g(x)]dx=\\int f(x)dx+\\int g(x)dx$ B $\\int kf(x)dx=k\\int f(x)dx$（$k$ 为常数） C $(\\int f(x)dx)'=f(x)$ D $\\int f(x)g(x)dx=\\int f(x)dx\\cdot\\int g(x)dx$","stemHtml":"\u003cp>下列各式中，属于不定积分基本性质的选项有（ ）\u003c/p>","myAnswerHtml":"\u003cp>ABC\u003c/p>","analysisHtml":"\u003cp>不定积分对加减法和数乘满足线性性质，求导与积分互为逆运算；乘积的积分一般不能拆成两个积分的乘积。\u003c/p>","correctTextHtml":"","aiKeys":[]},{"id":"demo_math|a1|demo3","qid":"demo3","no":3,"typeLabel":"判断题","typeTone":"judge","kind":"judge","score":"2","options":[{"key":"对","textHtml":"\u003cp>对\u003c/p>","correct":true},{"key":"错","textHtml":"\u003cp>错\u003c/p>","correct":false}],"correctKeys":["对"],"correctText":"","tags":["闭区间上连续函数的性质"],"searchText":"判断题 若函数 $f(x)$ 在闭区间 $[a,b]$ 上连续，则它在该区间上一定取得最大值和最小值。 对 闭区间上的连续函数具有最值定理，因此一定取得最大值和最小值。 闭区间上连续函数的性质 对 对 对 错 错","stemHtml":"\u003cp>若函数 \u003cspan class=\"katex\">\u003cmath xmlns=\"http://www.w3.org/1998/Math/MathML\">\u003csemantics>\u003cmrow>\u003cmi>f\u003c/mi>\u003cmo stretchy=\"false\">(\u003c/mo>\u003cmi>x\u003c/mi>\u003cmo stretchy=\"false\">)\u003c/mo>\u003c/mrow>\u003cannotation encoding=\"application/x-tex\">f(x)\u003c/annotation>\u003c/semantics>\u003c/math>\u003c/span> 在闭区间 \u003cspan class=\"katex\">\u003cmath xmlns=\"http://www.w3.org/1998/Math/MathML\">\u003csemantics>\u003cmrow>\u003cmo stretchy=\"false\">[\u003c/mo>\u003cmi>a\u003c/mi>\u003cmo separator=\"true\">,\u003c/mo>\u003cmi>b\u003c/mi>\u003cmo stretchy=\"false\">]\u003c/mo>\u003c/mrow>\u003cannotation encoding=\"application/x-tex\">[a,b]\u003c/annotation>\u003c/semantics>\u003c/math>\u003c/span> 上连续，则它在该区间上一定取得最大值和最小值。\u003c/p>","myAnswerHtml":"\u003cp>对\u003c/p>","analysisHtml":"\u003cp>闭区间上的连续函数具有最值定理，因此一定取得最大值和最小值。\u003c/p>","correctTextHtml":"","aiKeys":[]},{"id":"demo_math|a1|demo4","qid":"demo4","no":4,"typeLabel":"单选题","typeTone":"single","kind":"single","score":"3","options":[{"key":"A","textHtml":"\u003cp>\u003cspan class=\"katex\">\u003cmath xmlns=\"http://www.w3.org/1998/Math/MathML\">\u003csemantics>\u003cmrow>\u003cmo stretchy=\"false\">(\u003c/mo>\u003cmo>−\u003c/mo>\u003cmi mathvariant=\"normal\">∞\u003c/mi>\u003cmo separator=\"true\">,\u003c/mo>\u003cmo>−\u003c/mo>\u003cmn>1\u003c/mn>\u003cmo stretchy=\"false\">)\u003c/mo>\u003c/mrow>\u003cannotation encoding=\"application/x-tex\">(-\\infty,-1)\u003c/annotation>\u003c/semantics>\u003c/math>\u003c/span> 与 \u003cspan class=\"katex\">\u003cmath xmlns=\"http://www.w3.org/1998/Math/MathML\">\u003csemantics>\u003cmrow>\u003cmo stretchy=\"false\">(\u003c/mo>\u003cmn>1\u003c/mn>\u003cmo separator=\"true\">,\u003c/mo>\u003cmo>+\u003c/mo>\u003cmi mathvariant=\"normal\">∞\u003c/mi>\u003cmo stretchy=\"false\">)\u003c/mo>\u003c/mrow>\u003cannotation encoding=\"application/x-tex\">(1,+\\infty)\u003c/annotation>\u003c/semantics>\u003c/math>\u003c/span>\u003c/p>","correct":false},{"key":"B","textHtml":"\u003cp>\u003cspan class=\"katex\">\u003cmath xmlns=\"http://www.w3.org/1998/Math/MathML\">\u003csemantics>\u003cmrow>\u003cmo stretchy=\"false\">(\u003c/mo>\u003cmo>−\u003c/mo>\u003cmn>1\u003c/mn>\u003cmo separator=\"true\">,\u003c/mo>\u003cmn>1\u003c/mn>\u003cmo stretchy=\"false\">)\u003c/mo>\u003c/mrow>\u003cannotation encoding=\"application/x-tex\">(-1,1)\u003c/annotation>\u003c/semantics>\u003c/math>\u003c/span>\u003c/p>","correct":false},{"key":"C","textHtml":"\u003cp>\u003cspan class=\"katex\">\u003cmath xmlns=\"http://www.w3.org/1998/Math/MathML\">\u003csemantics>\u003cmrow>\u003cmo stretchy=\"false\">(\u003c/mo>\u003cmo>−\u003c/mo>\u003cmi mathvariant=\"normal\">∞\u003c/mi>\u003cmo separator=\"true\">,\u003c/mo>\u003cmo>−\u003c/mo>\u003cmn>1\u003c/mn>\u003cmo stretchy=\"false\">)\u003c/mo>\u003c/mrow>\u003cannotation encoding=\"application/x-tex\">(-\\infty,-1)\u003c/annotation>\u003c/semantics>\u003c/math>\u003c/span>\u003c/p>","correct":false},{"key":"D","textHtml":"\u003cp>\u003cspan class=\"katex\">\u003cmath xmlns=\"http://www.w3.org/1998/Math/MathML\">\u003csemantics>\u003cmrow>\u003cmo stretchy=\"false\">(\u003c/mo>\u003cmn>1\u003c/mn>\u003cmo separator=\"true\">,\u003c/mo>\u003cmo>+\u003c/mo>\u003cmi mathvariant=\"normal\">∞\u003c/mi>\u003cmo stretchy=\"false\">)\u003c/mo>\u003c/mrow>\u003cannotation encoding=\"application/x-tex\">(1,+\\infty)\u003c/annotation>\u003c/semantics>\u003c/math>\u003c/span>\u003c/p>","correct":false}],"correctKeys":[],"correctText":"","tags":["利用导数判断单调性"],"searchText":"单选题 （示例：平台未公布标准答案的题）函数 $y=x^3-3x$ 的单调递增区间是（ ） A 这是演示“未公布答案”回退的示例。$y'=3(x-1)(x+1)$，在 $(-\\infty,-1)$ 与 $(1,+\\infty)$ 上导数为正，故选 A。 利用导数判断单调性  A $(-\\infty,-1)$ 与 $(1,+\\infty)$ B $(-1,1)$ C $(-\\infty,-1)$ D $(1,+\\infty)$","stemHtml":"\u003cp>（示例：平台未公布标准答案的题）函数 \u003cspan class=\"katex\">\u003cmath xmlns=\"http://www.w3.org/1998/Math/MathML\">\u003csemantics>\u003cmrow>\u003cmi>y\u003c/mi>\u003cmo>=\u003c/mo>\u003cmsup>\u003cmi>x\u003c/mi>\u003cmn>3\u003c/mn>\u003c/msup>\u003cmo>−\u003c/mo>\u003cmn>3\u003c/mn>\u003cmi>x\u003c/mi>\u003c/mrow>\u003cannotation encoding=\"application/x-tex\">y=x^3-3x\u003c/annotation>\u003c/semantics>\u003c/math>\u003c/span> 的单调递增区间是（ ）\u003c/p>","myAnswerHtml":"\u003cp>A\u003c/p>","analysisHtml":"\u003cp>这是演示“未公布答案”回退的示例。\u003cspan class=\"katex\">\u003cmath xmlns=\"http://www.w3.org/1998/Math/MathML\">\u003csemantics>\u003cmrow>\u003cmsup>\u003cmi>y\u003c/mi>\u003cmo mathvariant=\"normal\" lspace=\"0em\" rspace=\"0em\">′\u003c/mo>\u003c/msup>\u003cmo>=\u003c/mo>\u003cmn>3\u003c/mn>\u003cmo stretchy=\"false\">(\u003c/mo>\u003cmi>x\u003c/mi>\u003cmo>−\u003c/mo>\u003cmn>1\u003c/mn>\u003cmo stretchy=\"false\">)\u003c/mo>\u003cmo stretchy=\"false\">(\u003c/mo>\u003cmi>x\u003c/mi>\u003cmo>+\u003c/mo>\u003cmn>1\u003c/mn>\u003cmo stretchy=\"false\">)\u003c/mo>\u003c/mrow>\u003cannotation encoding=\"application/x-tex\">y&#x27;=3(x-1)(x+1)\u003c/annotation>\u003c/semantics>\u003c/math>\u003c/span>，在 \u003cspan class=\"katex\">\u003cmath xmlns=\"http://www.w3.org/1998/Math/MathML\">\u003csemantics>\u003cmrow>\u003cmo stretchy=\"false\">(\u003c/mo>\u003cmo>−\u003c/mo>\u003cmi mathvariant=\"normal\">∞\u003c/mi>\u003cmo separator=\"true\">,\u003c/mo>\u003cmo>−\u003c/mo>\u003cmn>1\u003c/mn>\u003cmo stretchy=\"false\">)\u003c/mo>\u003c/mrow>\u003cannotation encoding=\"application/x-tex\">(-\\infty,-1)\u003c/annotation>\u003c/semantics>\u003c/math>\u003c/span> 与 \u003cspan class=\"katex\">\u003cmath xmlns=\"http://www.w3.org/1998/Math/MathML\">\u003csemantics>\u003cmrow>\u003cmo stretchy=\"false\">(\u003c/mo>\u003cmn>1\u003c/mn>\u003cmo separator=\"true\">,\u003c/mo>\u003cmo>+\u003c/mo>\u003cmi mathvariant=\"normal\">∞\u003c/mi>\u003cmo stretchy=\"false\">)\u003c/mo>\u003c/mrow>\u003cannotation encoding=\"application/x-tex\">(1,+\\infty)\u003c/annotation>\u003c/semantics>\u003c/math>\u003c/span> 上导数为正，故选 A。\u003c/p>","correctTextHtml":"","aiKeys":["A"]},{"id":"demo_math|a1|demo5","qid":"demo5","no":5,"typeLabel":"计算题","typeTone":"calc","kind":"recall","score":"10","options":[],"correctKeys":[],"correctText":"","tags":["牛顿—莱布尼茨公式"],"searchText":"计算题 计算定积分 $I=\\int_0^1 (2x+1)\\,dx$。 原提交：$I=[x^2+x]_0^1=2$。 $$I=\\int_0^1(2x+1)\\,dx=\\left[x^2+x\\right]_0^1=2$$ 牛顿—莱布尼茨公式 ","stemHtml":"\u003cp>计算定积分 \u003cspan class=\"katex\">\u003cmath xmlns=\"http://www.w3.org/1998/Math/MathML\">\u003csemantics>\u003cmrow>\u003cmi>I\u003c/mi>\u003cmo>=\u003c/mo>\u003cmsubsup>\u003cmo>∫\u003c/mo>\u003cmn>0\u003c/mn>\u003cmn>1\u003c/mn>\u003c/msubsup>\u003cmo stretchy=\"false\">(\u003c/mo>\u003cmn>2\u003c/mn>\u003cmi>x\u003c/mi>\u003cmo>+\u003c/mo>\u003cmn>1\u003c/mn>\u003cmo stretchy=\"false\">)\u003c/mo>\u003cmtext> \u003c/mtext>\u003cmi>d\u003c/mi>\u003cmi>x\u003c/mi>\u003c/mrow>\u003cannotation encoding=\"application/x-tex\">I=\\int_0^1 (2x+1)\\,dx\u003c/annotation>\u003c/semantics>\u003c/math>\u003c/span>。\u003c/p>","myAnswerHtml":"\u003cp>原提交：\u003cspan class=\"katex\">\u003cmath xmlns=\"http://www.w3.org/1998/Math/MathML\">\u003csemantics>\u003cmrow>\u003cmi>I\u003c/mi>\u003cmo>=\u003c/mo>\u003cmo stretchy=\"false\">[\u003c/mo>\u003cmsup>\u003cmi>x\u003c/mi>\u003cmn>2\u003c/mn>\u003c/msup>\u003cmo>+\u003c/mo>\u003cmi>x\u003c/mi>\u003cmsubsup>\u003cmo stretchy=\"false\">]\u003c/mo>\u003cmn>0\u003c/mn>\u003cmn>1\u003c/mn>\u003c/msubsup>\u003cmo>=\u003c/mo>\u003cmn>2\u003c/mn>\u003c/mrow>\u003cannotation encoding=\"application/x-tex\">I=[x^2+x]_0^1=2\u003c/annotation>\u003c/semantics>\u003c/math>\u003c/span>。\u003c/p>","analysisHtml":"\u003cp>\u003cdiv class=\"math-block\">\u003cspan class=\"katex\">\u003cmath xmlns=\"http://www.w3.org/1998/Math/MathML\" display=\"block\">\u003csemantics>\u003cmrow>\u003cmi>I\u003c/mi>\u003cmo>=\u003c/mo>\u003cmsubsup>\u003cmo>∫\u003c/mo>\u003cmn>0\u003c/mn>\u003cmn>1\u003c/mn>\u003c/msubsup>\u003cmo stretchy=\"false\">(\u003c/mo>\u003cmn>2\u003c/mn>\u003cmi>x\u003c/mi>\u003cmo>+\u003c/mo>\u003cmn>1\u003c/mn>\u003cmo stretchy=\"false\">)\u003c/mo>\u003cmtext> \u003c/mtext>\u003cmi>d\u003c/mi>\u003cmi>x\u003c/mi>\u003cmo>=\u003c/mo>\u003cmsubsup>\u003cmrow>\u003cmo fence=\"true\">[\u003c/mo>\u003cmsup>\u003cmi>x\u003c/mi>\u003cmn>2\u003c/mn>\u003c/msup>\u003cmo>+\u003c/mo>\u003cmi>x\u003c/mi>\u003cmo fence=\"true\">]\u003c/mo>\u003c/mrow>\u003cmn>0\u003c/mn>\u003cmn>1\u003c/mn>\u003c/msubsup>\u003cmo>=\u003c/mo>\u003cmn>2\u003c/mn>\u003c/mrow>\u003cannotation encoding=\"application/x-tex\">I=\\int_0^1(2x+1)\\,dx=\\left[x^2+x\\right]_0^1=2\u003c/annotation>\u003c/semantics>\u003c/math>\u003c/span>\u003c/div>\u003c/p>","correctTextHtml":"","aiKeys":[]}]}],"notesHtml":"\u003csection class=\"qz-note-group\">\u003ch3>教材知识点梳理 · 示例出版社《高等数学》（第 X 版）\u003c/h3>\u003ch3>第一章 函数与极限\u003c/h3>\n\u003ch4 class=\"k-core\">核心知识点\u003c/h4>\n\u003cul>\u003cli>两个重要极限：\u003cspan class=\"katex\">\u003cmath xmlns=\"http://www.w3.org/1998/Math/MathML\">\u003csemantics>\u003cmrow>\u003cmunder>\u003cmrow>\u003cmi>lim\u003c/mi>\u003cmo>⁡\u003c/mo>\u003c/mrow>\u003cmrow>\u003cmi>x\u003c/mi>\u003cmo>→\u003c/mo>\u003cmn>0\u003c/mn>\u003c/mrow>\u003c/munder>\u003cmstyle displaystyle=\"true\" scriptlevel=\"0\">\u003cmfrac>\u003cmrow>\u003cmi>sin\u003c/mi>\u003cmo>⁡\u003c/mo>\u003cmi>x\u003c/mi>\u003c/mrow>\u003cmi>x\u003c/mi>\u003c/mfrac>\u003c/mstyle>\u003cmo>=\u003c/mo>\u003cmn>1\u003c/mn>\u003c/mrow>\u003cannotation encoding=\"application/x-tex\">\\lim\\limits_{x\\to0}\\dfrac{\\sin x}{x}=1\u003c/annotation>\u003c/semantics>\u003c/math>\u003c/span>。\u003c/li>\u003c/ul>\n\u003ch4 class=\"k-key\">重点\u003c/h4>\n\u003cul>\u003cli>等价无穷小替换。\u003c/li>\u003c/ul>\u003c/section>\u003csection class=\"qz-note-group\">\u003ch3>知识点梳理 · 题目提炼\u003c/h3>\u003ch3>多元函数微分学\u003c/h3>\n\u003cul>\u003cli>全微分：\u003cspan class=\"katex\">\u003cmath xmlns=\"http://www.w3.org/1998/Math/MathML\">\u003csemantics>\u003cmrow>\u003cmi>d\u003c/mi>\u003cmi>z\u003c/mi>\u003cmo>=\u003c/mo>\u003cmstyle displaystyle=\"true\" scriptlevel=\"0\">\u003cmfrac>\u003cmrow>\u003cmi mathvariant=\"normal\">∂\u003c/mi>\u003cmi>z\u003c/mi>\u003c/mrow>\u003cmrow>\u003cmi mathvariant=\"normal\">∂\u003c/mi>\u003cmi>x\u003c/mi>\u003c/mrow>\u003c/mfrac>\u003c/mstyle>\u003cmi>d\u003c/mi>\u003cmi>x\u003c/mi>\u003cmo>+\u003c/mo>\u003cmstyle displaystyle=\"true\" scriptlevel=\"0\">\u003cmfrac>\u003cmrow>\u003cmi mathvariant=\"normal\">∂\u003c/mi>\u003cmi>z\u003c/mi>\u003c/mrow>\u003cmrow>\u003cmi mathvariant=\"normal\">∂\u003c/mi>\u003cmi>y\u003c/mi>\u003c/mrow>\u003c/mfrac>\u003c/mstyle>\u003cmi>d\u003c/mi>\u003cmi>y\u003c/mi>\u003c/mrow>\u003cannotation encoding=\"application/x-tex\">dz=\\dfrac{\\partial z}{\\partial x}dx+\\dfrac{\\partial z}{\\partial y}dy\u003c/annotation>\u003c/semantics>\u003c/math>\u003c/span>。\u003c/li>\u003cli>复合函数求导使用链式法则。\u003c/li>\u003c/ul>\u003c/section>"},{"id":"demo_phy","name":"大学物理（示例）","assignments":[{"id":"a2","title":"第一章随堂练习（示例）","status":"已完成","questions":[{"id":"demo_phy|a2|demo6","qid":"demo6","no":1,"typeLabel":"填空题","typeTone":"fill","kind":"recall","score":"2","options":[],"correctKeys":[],"correctText":"$14\\ \\mathrm{m/s}$","tags":["速度与位置的关系"],"searchText":"填空题 一质点沿 $x$ 轴运动，位置 $x=3t^2+2t$（SI 单位），则 $t=2\\,\\mathrm{s}$ 时的速度大小为 ______。 $14\\ \\mathrm{m/s}$ $v=\\dfrac{dx}{dt}=6t+2$，代入 $t=2$ 得 $v=14\\ \\mathrm{m/s}$。 速度与位置的关系 $14\\ \\mathrm{m/s}$","stemHtml":"\u003cp>一质点沿 \u003cspan class=\"katex\">\u003cmath xmlns=\"http://www.w3.org/1998/Math/MathML\">\u003csemantics>\u003cmrow>\u003cmi>x\u003c/mi>\u003c/mrow>\u003cannotation encoding=\"application/x-tex\">x\u003c/annotation>\u003c/semantics>\u003c/math>\u003c/span> 轴运动，位置 \u003cspan class=\"katex\">\u003cmath xmlns=\"http://www.w3.org/1998/Math/MathML\">\u003csemantics>\u003cmrow>\u003cmi>x\u003c/mi>\u003cmo>=\u003c/mo>\u003cmn>3\u003c/mn>\u003cmsup>\u003cmi>t\u003c/mi>\u003cmn>2\u003c/mn>\u003c/msup>\u003cmo>+\u003c/mo>\u003cmn>2\u003c/mn>\u003cmi>t\u003c/mi>\u003c/mrow>\u003cannotation encoding=\"application/x-tex\">x=3t^2+2t\u003c/annotation>\u003c/semantics>\u003c/math>\u003c/span>（SI 单位），则 \u003cspan class=\"katex\">\u003cmath xmlns=\"http://www.w3.org/1998/Math/MathML\">\u003csemantics>\u003cmrow>\u003cmi>t\u003c/mi>\u003cmo>=\u003c/mo>\u003cmn>2\u003c/mn>\u003cmtext> \u003c/mtext>\u003cmi mathvariant=\"normal\">s\u003c/mi>\u003c/mrow>\u003cannotation encoding=\"application/x-tex\">t=2\\,\\mathrm{s}\u003c/annotation>\u003c/semantics>\u003c/math>\u003c/span> 时的速度大小为 ______。\u003c/p>","myAnswerHtml":"\u003cp>\u003cspan class=\"katex\">\u003cmath xmlns=\"http://www.w3.org/1998/Math/MathML\">\u003csemantics>\u003cmrow>\u003cmn>14\u003c/mn>\u003cmtext> \u003c/mtext>\u003cmrow>\u003cmi mathvariant=\"normal\">m\u003c/mi>\u003cmi mathvariant=\"normal\">/\u003c/mi>\u003cmi mathvariant=\"normal\">s\u003c/mi>\u003c/mrow>\u003c/mrow>\u003cannotation encoding=\"application/x-tex\">14\\ \\mathrm{m/s}\u003c/annotation>\u003c/semantics>\u003c/math>\u003c/span>\u003c/p>","analysisHtml":"\u003cp>\u003cspan class=\"katex\">\u003cmath xmlns=\"http://www.w3.org/1998/Math/MathML\">\u003csemantics>\u003cmrow>\u003cmi>v\u003c/mi>\u003cmo>=\u003c/mo>\u003cmstyle displaystyle=\"true\" scriptlevel=\"0\">\u003cmfrac>\u003cmrow>\u003cmi>d\u003c/mi>\u003cmi>x\u003c/mi>\u003c/mrow>\u003cmrow>\u003cmi>d\u003c/mi>\u003cmi>t\u003c/mi>\u003c/mrow>\u003c/mfrac>\u003c/mstyle>\u003cmo>=\u003c/mo>\u003cmn>6\u003c/mn>\u003cmi>t\u003c/mi>\u003cmo>+\u003c/mo>\u003cmn>2\u003c/mn>\u003c/mrow>\u003cannotation encoding=\"application/x-tex\">v=\\dfrac{dx}{dt}=6t+2\u003c/annotation>\u003c/semantics>\u003c/math>\u003c/span>，代入 \u003cspan class=\"katex\">\u003cmath xmlns=\"http://www.w3.org/1998/Math/MathML\">\u003csemantics>\u003cmrow>\u003cmi>t\u003c/mi>\u003cmo>=\u003c/mo>\u003cmn>2\u003c/mn>\u003c/mrow>\u003cannotation encoding=\"application/x-tex\">t=2\u003c/annotation>\u003c/semantics>\u003c/math>\u003c/span> 得 \u003cspan class=\"katex\">\u003cmath xmlns=\"http://www.w3.org/1998/Math/MathML\">\u003csemantics>\u003cmrow>\u003cmi>v\u003c/mi>\u003cmo>=\u003c/mo>\u003cmn>14\u003c/mn>\u003cmtext> \u003c/mtext>\u003cmrow>\u003cmi mathvariant=\"normal\">m\u003c/mi>\u003cmi mathvariant=\"normal\">/\u003c/mi>\u003cmi mathvariant=\"normal\">s\u003c/mi>\u003c/mrow>\u003c/mrow>\u003cannotation encoding=\"application/x-tex\">v=14\\ \\mathrm{m/s}\u003c/annotation>\u003c/semantics>\u003c/math>\u003c/span>。\u003c/p>","correctTextHtml":"\u003cp>\u003cspan class=\"katex\">\u003cmath xmlns=\"http://www.w3.org/1998/Math/MathML\">\u003csemantics>\u003cmrow>\u003cmn>14\u003c/mn>\u003cmtext> \u003c/mtext>\u003cmrow>\u003cmi mathvariant=\"normal\">m\u003c/mi>\u003cmi mathvariant=\"normal\">/\u003c/mi>\u003cmi mathvariant=\"normal\">s\u003c/mi>\u003c/mrow>\u003c/mrow>\u003cannotation encoding=\"application/x-tex\">14\\ \\mathrm{m/s}\u003c/annotation>\u003c/semantics>\u003c/math>\u003c/span>\u003c/p>","aiKeys":[]},{"id":"demo_phy|a2|demo7","qid":"demo7","no":2,"typeLabel":"简答题","typeTone":"essay","kind":"recall","score":"5","options":[],"correctKeys":[],"correctText":"","tags":["先回忆，再核对"],"searchText":"简答题 简述“自测模式”中，「只提交答案」和「查看参考答案」分别适合什么场景？ 先独立作答，再核对答案。 示例性开放题，无固定标准；先作答可暴露盲点，再核对解析可及时纠正。 先回忆，再核对 ","stemHtml":"\u003cp>简述“自测模式”中，「只提交答案」和「查看参考答案」分别适合什么场景？\u003c/p>","myAnswerHtml":"\u003cp>先独立作答，再核对答案。\u003c/p>","analysisHtml":"\u003cp>示例性开放题，无固定标准；先作答可暴露盲点，再核对解析可及时纠正。\u003c/p>","correctTextHtml":"","aiKeys":[]}]}],"notesHtml":"\u003csection class=\"qz-note-group\">\u003ch3>知识点梳理 · 题目提炼\u003c/h3>\u003ch3>质点运动学\u003c/h3>\n\u003cul>\u003cli>速度 \u003cspan class=\"katex\">\u003cmath xmlns=\"http://www.w3.org/1998/Math/MathML\">\u003csemantics>\u003cmrow>\u003cmi>v\u003c/mi>\u003cmo>=\u003c/mo>\u003cmstyle displaystyle=\"true\" scriptlevel=\"0\">\u003cmfrac>\u003cmrow>\u003cmi>d\u003c/mi>\u003cmi>x\u003c/mi>\u003c/mrow>\u003cmrow>\u003cmi>d\u003c/mi>\u003cmi>t\u003c/mi>\u003c/mrow>\u003c/mfrac>\u003c/mstyle>\u003c/mrow>\u003cannotation encoding=\"application/x-tex\">v=\\dfrac{dx}{dt}\u003c/annotation>\u003c/semantics>\u003c/math>\u003c/span>，加速度 \u003cspan class=\"katex\">\u003cmath xmlns=\"http://www.w3.org/1998/Math/MathML\">\u003csemantics>\u003cmrow>\u003cmi>a\u003c/mi>\u003cmo>=\u003c/mo>\u003cmstyle displaystyle=\"true\" scriptlevel=\"0\">\u003cmfrac>\u003cmrow>\u003cmi>d\u003c/mi>\u003cmi>v\u003c/mi>\u003c/mrow>\u003cmrow>\u003cmi>d\u003c/mi>\u003cmi>t\u003c/mi>\u003c/mrow>\u003c/mfrac>\u003c/mstyle>\u003c/mrow>\u003cannotation encoding=\"application/x-tex\">a=\\dfrac{dv}{dt}\u003c/annotation>\u003c/semantics>\u003c/math>\u003c/span>。\u003c/li>\u003cli>匀变速直线运动：\u003cspan class=\"katex\">\u003cmath xmlns=\"http://www.w3.org/1998/Math/MathML\">\u003csemantics>\u003cmrow>\u003cmi>v\u003c/mi>\u003cmo>=\u003c/mo>\u003cmsub>\u003cmi>v\u003c/mi>\u003cmn>0\u003c/mn>\u003c/msub>\u003cmo>+\u003c/mo>\u003cmi>a\u003c/mi>\u003cmi>t\u003c/mi>\u003c/mrow>\u003cannotation encoding=\"application/x-tex\">v=v_0+at\u003c/annotation>\u003c/semantics>\u003c/math>\u003c/span>。\u003c/li>\u003c/ul>\u003c/section>"}]};
+</script>
+<script>
+/*
+ * 题库自测引擎：网页题库与离线 HTML 共用一套交互。
+ * 只依赖浏览器 DOM；normalizeBank/gradeQuestion 也可在 Node 中直接做数据校验。
+ */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.BankQuiz = factory();
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  'use strict';
+
+  var DEFAULT_STORAGE_KEY = 'cxhx-bank-quiz-v1';
+  var TYPE_ORDER = ['单选题', '多选题', '判断题', '填空题', '名词解释', '简答题', '分析简答题', '计算题', '论述题', '其它'];
+
+  function esc(value) {
+    return String(value == null ? '' : value)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+  function clean(value) { return String(value == null ? '' : value).trim(); }
+  function normalize(value) { return String(value == null ? '' : value).toLowerCase().replace(/\s+/g, ''); }
+  function has(obj, key) { return Object.prototype.hasOwnProperty.call(obj, key); }
+  function letterAt(index) { return String.fromCharCode(65 + index); }
+  function keysFromAnswer(value, options) {
+    var raw = String(value == null ? '' : value).toUpperCase().replace(/[^A-F]/g, '');
+    var keys = [];
+    raw.split('').forEach(function (key) {
+      if (keys.indexOf(key) < 0 && options.some(function (o) { return o.key === key; })) keys.push(key);
     });
-    window.scrollTo(0, 0);
-  });
+    return keys;
+  }
+  function referenceKeys(q) {
+    if (!q || q.kind === 'recall') return [];
+    if (q.correctKeys && q.correctKeys.length) return q.correctKeys;
+    return q.aiKeys || [];
+  }
+  /** official：平台答案；ai：平台未公布时的 AI 参考答案；self：只能对照解析自评。 */
+  function answerSource(q) {
+    if (!q || q.kind === 'recall') return '';
+    if (q.correctKeys && q.correctKeys.length) return 'official';
+    if (q.aiKeys && q.aiKeys.length) return 'ai';
+    return q.options && q.options.length ? 'self' : '';
+  }
+  function isGradable(q) {
+    var source = answerSource(q);
+    return source === 'official' || source === 'ai';
+  }
+  function isSelfAssessable(q) { return answerSource(q) === 'self'; }
+
+  function typeTone(type) {
+    var t = String(type || '');
+    if (t.indexOf('多选') >= 0) return 'multi';
+    if (t.indexOf('单选') >= 0) return 'single';
+    if (t.indexOf('判断') >= 0) return 'judge';
+    if (t.indexOf('填空') >= 0) return 'fill';
+    if (t.indexOf('计算') >= 0) return 'calc';
+    if (t.indexOf('名词') >= 0) return 'noun';
+    if (t.indexOf('论述') >= 0) return 'discuss';
+    if (t.indexOf('简答') >= 0) return 'essay';
+    return 'other';
+  }
+
+  function judgeText(value) {
+    var v = clean(value);
+    if (v === '对' || v === '正确' || v === '√' || /^true$/i.test(v) || v === '1') return '对';
+    if (v === '错' || v === '错误' || v === '×' || /^false$/i.test(v) || v === '0') return '错';
+    return '';
+  }
+
+  function normalizeQuestion(raw, context) {
+    var type = clean(raw.type) || '未分类';
+    var options = (raw.options || []).map(function (o, i) {
+      return { key: letterAt(i), text: String(o.text == null ? '' : o.text), correct: o.correct === true };
+    });
+    var correctKeys = options.filter(function (o) { return o.correct; }).map(function (o) { return o.key; });
+    var rawAnswer = clean(raw.answer);
+
+    // 少数只有文字答案、没有选项标记的记录，若能无歧义地映射到选项字母，也可自动判分。
+    if (!correctKeys.length && options.length && /^[A-F]+$/i.test(rawAnswer)) {
+      var letters = rawAnswer.toUpperCase().split('');
+      var uniqueLetters = letters.every(function (x, i) { return letters.indexOf(x) === i && options.some(function (o) { return o.key === x; }); });
+      if (uniqueLetters) correctKeys = letters;
+    }
+
+    var kind = 'recall';
+    var aiKeys = [];
+    if (type.indexOf('判断') >= 0) {
+      // 判断题永远给「对 / 错」两个可选项；有没有标准答案只决定能否自动判分。
+      var markedCorrect = options.filter(function (o) { return o.correct; })[0];
+      var judgment = markedCorrect ? judgeText(markedCorrect.text) : '';
+      if (!judgment) judgment = judgeText(rawAnswer);
+      kind = 'judge';
+      correctKeys = judgment ? [judgment] : [];
+      if (!correctKeys.length) {
+        var aiJudgment = judgeText(raw.aiAnswer);
+        aiKeys = aiJudgment ? [aiJudgment] : [];
+      }
+      options = [
+        { key: '对', text: '对', correct: judgment === '对' },
+        { key: '错', text: '错', correct: judgment === '错' }
+      ];
+    } else if (options.length && (correctKeys.length || /单选|多选/.test(type))) {
+      kind = type.indexOf('多选') >= 0 || (type.indexOf('单选') < 0 && correctKeys.length > 1) ? 'multi' : 'single';
+      // 平台未公布答案时，仍按客观题提供作答；有 AI 参考答案就自动判分，没有就自评。
+      if (!correctKeys.length) {
+        aiKeys = keysFromAnswer(raw.aiAnswer, options);
+        if (kind === 'single' && aiKeys.length !== 1) aiKeys = [];
+        if (kind === 'multi') aiKeys.sort();
+      }
+    }
+
+    var stem = String(raw.stem == null ? '' : raw.stem);
+    var myAnswer = clean(raw.myAnswer);
+    var analysis = clean(raw.analysis);
+    var tags = Array.isArray(raw.points) ? raw.points.map(function (p) { return clean(p); }).filter(Boolean) : [];
+    var label = type;
+    var o = {
+      id: '',
+      qid: clean(raw.qid),
+      no: context.no,
+      typeLabel: label,
+      typeTone: typeTone(label),
+      kind: kind,
+      score: clean(raw.score),
+      stem: stem,
+      options: options,
+      correctKeys: kind === 'recall' ? [] : correctKeys,
+      aiKeys: kind === 'recall' ? [] : aiKeys,
+      correctText: kind === 'recall' ? rawAnswer : '',
+      myAnswer: myAnswer,
+      analysis: analysis,
+      tags: tags
+    };
+    o.searchText = [label, stem, myAnswer, analysis, tags.join(' '), rawAnswer, raw.aiAnswer]
+      .concat(options.map(function (x) { return x.key + ' ' + x.text; })).join(' ');
+    return o;
+  }
+
+  /** 把 /api/bank 的原始结构整理为自测引擎使用的稳定结构。 */
+  function normalizeBank(bank) {
+    var courses = [];
+    var usedIds = new Set();
+    var rawCourses = (bank && bank.courses) || {};
+    Object.keys(rawCourses).forEach(function (cid) {
+      var rawCourse = rawCourses[cid] || {};
+      var course = { id: String(cid), name: clean(rawCourse.name) || String(cid), assignments: [] };
+      var rawAssignments = rawCourse.assignments || {};
+      Object.keys(rawAssignments).forEach(function (aid) {
+        var rawAsg = rawAssignments[aid] || {};
+        var assignment = { id: String(aid), title: clean(rawAsg.title) || ('作业 ' + aid), status: clean(rawAsg.status), questions: [] };
+        (rawAsg.questions || []).forEach(function (rawQ, index) {
+          var q = normalizeQuestion(rawQ || {}, { no: index + 1 });
+          var base = course.id + '|' + assignment.id + '|' + (q.qid || ('#' + index));
+          var qid = base;
+          if (usedIds.has(qid)) qid = base + '|' + index;
+          usedIds.add(qid);
+          q.id = qid;
+          assignment.questions.push(q);
+        });
+        course.assignments.push(assignment);
+      });
+      courses.push(course);
+    });
+    return { courses: courses };
+  }
+
+  /** 官方答案优先；平台未公布时按 AI 参考答案判分。两者都没有则返回 null。 */
+  function gradeQuestion(q, selected) {
+    var keys = referenceKeys(q);
+    if (!keys.length) return null;
+    var a = Array.from(new Set(selected || [])).sort();
+    var b = Array.from(new Set(keys)).sort();
+    return a.length === b.length && a.every(function (v, i) { return v === b[i]; });
+  }
+
+  function mount(root, dataset, options) {
+    if (!root) throw new Error('缺少自测挂载节点');
+    options = options || {};
+    var ctx = {
+      htmlMode: !!options.htmlMode,
+      typeset: typeof options.typeset === 'function' ? options.typeset : null
+    };
+    var storageKey = options.storageKey || DEFAULT_STORAGE_KEY;
+    var courses = (dataset && dataset.courses) || [];
+    var allQuestions = [];
+    courses.forEach(function (course) {
+      course.assignments.forEach(function (assignment) {
+        assignment.questions.forEach(function (q) {
+          q._courseId = course.id;
+          q._assignmentId = assignment.id;
+          q._hay = normalize(q.searchText || '');
+          allQuestions.push(q);
+        });
+      });
+    });
+    var byId = new Map(allQuestions.map(function (q) { return [q.id, q]; }));
+    var courseIds = new Set(courses.map(function (c) { return c.id; }));
+
+    var state = {
+      answers: {},
+      viewed: {},
+      draft: {},
+      selfGrades: {},
+      courseId: options.courseId && courseIds.has(String(options.courseId)) ? String(options.courseId) : 'all',
+      qtype: 'all',
+      query: clean(options.query),
+      wrongOnly: false,
+      revealAll: false
+    };
+
+    try {
+      var saved = JSON.parse(localStorage.getItem(storageKey) || 'null');
+      if (saved && typeof saved === 'object') {
+        Object.keys(saved.answers || {}).forEach(function (id) {
+          var q = byId.get(id);
+          var value = saved.answers[id];
+          if (!q || q.kind === 'recall' || !Array.isArray(value) || !value.length) return;
+          var validKeys = value.every(function (key, i) {
+            return value.indexOf(key) === i && q.options.some(function (o) { return o.key === key; });
+          });
+          if (!validKeys) return;
+          if ((q.kind === 'single' || q.kind === 'judge') && value.length !== 1) return;
+          state.answers[id] = value.slice().sort();
+        });
+        Object.keys(saved.viewed || {}).forEach(function (id) {
+          var q = byId.get(id);
+          if (q && !isGradable(q) && saved.viewed[id]) state.viewed[id] = true;
+        });
+        Object.keys(saved.selfGrades || {}).forEach(function (id) {
+          var q = byId.get(id);
+          var source = answerSource(q);
+          if (q && (source === 'self' || source === 'ai') && typeof saved.selfGrades[id] === 'boolean') {
+            state.selfGrades[id] = saved.selfGrades[id];
+          }
+        });
+      }
+    } catch (e) { /* 本地存储不可用时仍可正常自测 */ }
+
+    function persist() {
+      try { localStorage.setItem(storageKey, JSON.stringify({ answers: state.answers, viewed: state.viewed, selfGrades: state.selfGrades })); }
+      catch (e) { /* 忽略隐私模式或存储空间限制 */ }
+    }
+    function emitFilter() {
+      if (typeof options.onFilter === 'function') {
+        options.onFilter({ courseId: state.courseId === 'all' ? '' : state.courseId, qtype: state.qtype, query: state.query });
+      }
+    }
+
+    var typeCounts = {};
+    allQuestions.forEach(function (q) { typeCounts[q.typeLabel] = (typeCounts[q.typeLabel] || 0) + 1; });
+    var types = Object.keys(typeCounts).sort(function (a, b) {
+      var ia = TYPE_ORDER.indexOf(a), ib = TYPE_ORDER.indexOf(b);
+      return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || a.localeCompare(b, 'zh-CN');
+    });
+    var typeButtons = types.map(function (t) {
+      return `<button type="button" class="qz-chip" data-qtype="${esc(t)}" aria-pressed="false">${esc(t)} <span class="qz-count">${typeCounts[t]}</span></button>`;
+    }).join('');
+    var courseOptions = `<option value="all">全部课程（${allQuestions.length} 道题）</option>` + courses.map(function (c) {
+      var n = c.assignments.reduce(function (sum, a) { return sum + a.questions.length; }, 0);
+      return `<option value="${esc(c.id)}">${esc(c.name)}（${n} 道题）</option>`;
+    }).join('');
+
+    root.classList.add('qz-app');
+    root.innerHTML =
+      `<div class="qz-toolbar" role="search" aria-label="题库自测筛选与操作">
+        <div class="qz-toolbar-inner">
+          <div class="qz-filters">
+            ${courses.length > 1 ? `<div class="qz-filter-row qz-course-row"><label class="qz-filter-label" for="qzCourseSelect">课程</label><select class="qz-select" id="qzCourseSelect" data-role="course" aria-label="按课程筛选">${courseOptions}</select></div>` : ''}
+            <div class="qz-filter-row" role="group" aria-label="按题型筛选">
+              <span class="qz-filter-label">题型</span>
+              <button type="button" class="qz-chip" data-qtype="all" aria-pressed="true">全部 <span class="qz-count">${allQuestions.length}</span></button>
+              ${typeButtons}
+              <button type="button" class="qz-chip qz-wrong-chip" data-action="wrong-only" aria-pressed="false">只看错题 <span class="qz-count" data-role="wrong-count">0</span></button>
+            </div>
+          </div>
+          <div class="qz-tools">
+            <div class="qz-search">
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="11" cy="11" r="6.6" stroke="currentColor" stroke-width="1.8"/><path d="m16 16 4.4 4.4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+              <input type="search" data-role="search" placeholder="搜题干、选项、解析…" aria-label="搜索题目、解析、知识点" autocomplete="off" spellcheck="false" value="${esc(state.query)}">
+              <button type="button" class="qz-clear-search" data-role="clear-search" data-action="clear-search" aria-label="清空搜索" hidden>×</button>
+            </div>
+            <button type="button" class="qz-action qz-primary" data-action="reveal-all" aria-pressed="false">
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M2.7 12s3.5-6.1 9.3-6.1 9.3 6.1 9.3 6.1-3.5 6.1-9.3 6.1S2.7 12 2.7 12Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><circle cx="12" cy="12" r="2.6" stroke="currentColor" stroke-width="1.7"/></svg>
+              <span data-role="reveal-label">显示全部答案</span>
+            </button>
+            <button type="button" class="qz-action qz-quiet" data-action="reset" aria-label="重置当前范围内的练习记录">
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4.5 11.2A7.7 7.7 0 1 1 6.9 17M4.5 5.8v5.4h5.3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              重置练习
+            </button>
+          </div>
+        </div>
+      </div>
+      <div class="qz-progress-card" data-role="progress" role="group" aria-label="可作答客观题自测进度">
+        <div class="qz-progress-copy"><div class="qz-progress-kicker">可作答客观题 · 自测进度</div><div class="qz-progress-main">已评 <b data-role="answered">0</b> / <span data-role="eligible">0</span> 题</div></div>
+        <div class="qz-progress-track" data-role="progress-track" role="progressbar" aria-label="可作答客观题已评比例" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0"><div class="qz-progress-fill" data-role="progress-fill"></div></div>
+        <div class="qz-progress-side"><span class="qz-pending-stat">待自评 <strong data-role="pending">0</strong></span><span>正确 <strong data-role="correct">0</strong></span><span class="qz-wrong-stat">错误 <strong data-role="wrong">0</strong></span><span class="qz-accuracy">正确率 <strong data-role="accuracy">—</strong></span></div>
+      </div>
+      <div class="qz-list" data-role="list"></div>
+      <div class="qz-empty" data-role="empty" hidden><div class="qz-empty-icon" aria-hidden="true">∅</div><h3>没有符合条件的题目</h3><p>换一个关键词，或者清空筛选条件再看看。</p><button type="button" class="qz-action qz-primary" data-action="clear-filters">清空当前范围筛选</button></div>
+      <div class="qz-sr-only" data-role="live" aria-live="polite"></div>`;
+
+    var ui = {};
+    root.querySelectorAll('[data-role]').forEach(function (node) { ui[node.dataset.role] = node; });
+
+    function rich(q, field) {
+      if (ctx.htmlMode) return q[field + 'Html'] || '';
+      return esc(q[field] || '').replace(/\n/g, '<br>');
+    }
+    function hasRich(q, field) {
+      return ctx.htmlMode ? !!(q[field + 'Html'] || '').trim() : !!(q[field] || '').trim();
+    }
+    function optionTextHtml(o) {
+      if (ctx.htmlMode) return o.textHtml || '';
+      return esc(o.text).replace(/\n/g, '<br>');
+    }
+    function typeBadge(q) { return `<span class="qz-badge qz-badge-${esc(q.typeTone)}">${esc(q.typeLabel)}</span>`; }
+
+    function basePool() {
+      var needle = normalize(state.query);
+      return allQuestions.filter(function (q) {
+        if (state.courseId !== 'all' && q._courseId !== state.courseId) return false;
+        if (state.qtype !== 'all' && q.typeLabel !== state.qtype) return false;
+        if (needle && !q._hay.includes(needle)) return false;
+        return true;
+      });
+    }
+    function resultFor(q) {
+      if (!has(state.answers, q.id)) return null;
+      var source = answerSource(q);
+      if (!source) return null;
+      if (source === 'self') return has(state.selfGrades, q.id) ? state.selfGrades[q.id] : null;
+      if (has(state.selfGrades, q.id)) return state.selfGrades[q.id];
+      return gradeQuestion(q, state.answers[q.id]);
+    }
+    function feedbackFor(q) {
+      var source = answerSource(q);
+      var result = resultFor(q);
+      if (result === null) return '已记录答案。请展开原提交与 AI 解析，自评是否答对。';
+      if (has(state.selfGrades, q.id) && (source === 'self' || source === 'ai')) {
+        return result ? '已自评为答对，计为掌握。' : '已自评为答错，已计入「只看错题」。';
+      }
+      var keys = referenceKeys(q).join('、');
+      if (source === 'ai') {
+        return result ? '按 AI 参考答案判分：回答正确。' : `按 AI 参考答案判分：回答错误，AI 参考答案是 ${keys}。`;
+      }
+      return result ? '回答正确。' : `回答错误，正确答案是 ${keys}。`;
+    }
+    function isWrongAnswer(id) {
+      var q = byId.get(id);
+      return !!q && resultFor(q) === false;
+    }
+    function visibleAssignments(course) {
+      var baseSet = new Set(basePool().filter(function (q) { return q._courseId === course.id; }).map(function (q) { return q.id; }));
+      return course.assignments.map(function (a) {
+        return { assignment: a, questions: a.questions.filter(function (q) {
+          return baseSet.has(q.id) && (!state.wrongOnly || isWrongAnswer(q.id));
+        }) };
+      }).filter(function (x) { return x.questions.length; });
+    }
+
+    function optionsHTML(q, picked, answered, revealed) {
+      var source = answerSource(q);
+      var selfResult = has(state.selfGrades, q.id) ? state.selfGrades[q.id] : null;
+      var autoKeys = source === 'official' || (source === 'ai' && selfResult === null);
+      var keys = referenceKeys(q);
+      return q.options.map(function (o) {
+        var chosen = picked.indexOf(o.key) >= 0;
+        var right = autoKeys && keys.indexOf(o.key) >= 0;
+        var cls = ['qz-option'];
+        if (revealed && right) cls.push('is-correct');
+        if (autoKeys && answered && chosen && !right) cls.push('is-wrong');
+        if (!autoKeys && answered && chosen && selfResult !== null) cls.push(selfResult ? 'is-correct' : 'is-wrong');
+        if (chosen && cls.indexOf('is-correct') < 0 && cls.indexOf('is-wrong') < 0) cls.push('is-picked');
+        var mark = q.kind === 'judge' ? (o.key === '对' ? '✓' : o.key === '错' ? '✕' : o.key) : o.key;
+        return `<button type="button" class="${cls.join(' ')}" data-key="${esc(o.key)}" aria-pressed="${chosen}"${answered ? ' disabled' : ''}>` +
+          `<span class="qz-option-key" aria-hidden="true">${esc(mark)}</span>` +
+          `<span class="qz-option-text">${optionTextHtml(o)}</span>` +
+          `<span class="qz-option-mark" aria-hidden="true"></span></button>`;
+      }).join('');
+    }
+
+    function tagsHTML(tags) {
+      if (!tags || !tags.length) return '';
+      return `<div class="qz-tags">${tags.map(function (t) { return `<span class="qz-tag">${esc(t)}</span>`; }).join('')}</div>`;
+    }
+    function extraHTML(q) {
+      var parts = '';
+      if (hasRich(q, 'myAnswer')) parts += `<div class="qz-extra qz-original"><span class="qz-extra-label">原提交</span><div class="qz-extra-body">${rich(q, 'myAnswer')}</div></div>`;
+      if (hasRich(q, 'analysis')) parts += `<div class="qz-extra qz-analysis"><span class="qz-extra-label">AI 解析</span><div class="qz-extra-body">${rich(q, 'analysis')}</div></div>`;
+      var tags = tagsHTML(q.tags);
+      return (parts || tags) ? `<div class="qz-answer-extra">${parts}${tags}</div>` : '';
+    }
+
+    function fullAnswerHTML(q) {
+      if (q.kind === 'judge') return '';
+      var keys = referenceKeys(q);
+      var chosen = q.options.filter(function (o) { return keys.indexOf(o.key) >= 0; });
+      if (q.kind === 'multi') {
+        // 多选选项已在上方逐项标绿，这里只给字母组合，避免重复长公式。
+        return '';
+      }
+      return chosen.length ? `<span class="qz-answer-full">${optionTextHtml(chosen[0])}</span>` : '';
+    }
+
+    function recallHTML(q) {
+      var open = state.revealAll || !!state.viewed[q.id];
+      var unkeyedObjective = answerSource(q) === 'self';
+      var body = '';
+      if (unkeyedObjective) body += '<div class="qz-ref-note">平台未公布这道题的标准答案。下面是原提交与 AI 解析，请对照后自评。</div>';
+      if (q.correctText) body += `<div class="qz-ref-block"><div class="qz-ref-label">平台答案</div><div class="qz-ref-rich">${rich(q, 'correctText')}</div></div>`;
+      if (hasRich(q, 'myAnswer')) body += `<div class="qz-ref-block"><div class="qz-ref-label">我的作答 · 原提交</div><div class="qz-ref-rich">${rich(q, 'myAnswer')}</div></div>`;
+      if (hasRich(q, 'analysis')) body += `<div class="qz-ref-block"><div class="qz-ref-label">AI 解析</div><div class="qz-ref-rich">${rich(q, 'analysis')}</div></div>`;
+      if (!body) body = '<div class="qz-ref-note">这道题目前没有可展开的答案或解析。</div>';
+      body += tagsHTML(q.tags);
+      var hint = unkeyedObjective ? '原提交与解析' : '先回忆，再展开';
+      var summary = unkeyedObjective ? '查看原提交与 AI 解析' : '查看参考答案与解析';
+      return `<details class="qz-ref-box" data-qid="${esc(q.id)}"${open ? ' open' : ''}>` +
+        `<summary><span class="qz-ref-summary-main">${summary}</span><span class="qz-ref-hint">${hint}</span>` +
+        `<svg class="qz-ref-chevron" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M5 7.5 10 12.5 15 7.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>` +
+        `<div class="qz-ref-body">${body}</div></details>`;
+    }
+
+    function selfReviewHTML(q) {
+      var grade = has(state.selfGrades, q.id) ? state.selfGrades[q.id] : null;
+      var copy = answerSource(q) === 'ai'
+        ? 'AI 判分仅供参考。若参考答案有误，可按解析改判：'
+        : '看完原提交与 AI 解析，判断自己是否答对：';
+      return `<div class="qz-self-review"><div class="qz-self-copy"><strong>对照解析自评</strong><span>${copy}</span></div>` +
+        `<div class="qz-self-actions" role="group" aria-label="第 ${q.no} 题自评">` +
+        `<button type="button" class="qz-self-btn${grade === true ? ' is-on' : ''}" data-action="self-grade" data-qid="${esc(q.id)}" data-value="1" aria-pressed="${grade === true}">答对了</button>` +
+        `<button type="button" class="qz-self-btn qz-self-btn-wrong${grade === false ? ' is-on' : ''}" data-action="self-grade" data-qid="${esc(q.id)}" data-value="0" aria-pressed="${grade === false}">答错了</button>` +
+        `</div><div class="qz-self-hint">答错会计入「只看错题」，再次点击已选项可取消自评。</div></div>`;
+    }
+
+    function questionHTML(q) {
+      var answered = has(state.answers, q.id);
+      var ans = answered ? state.answers[q.id] : null;
+      var source = answerSource(q);
+      var gradable = isGradable(q);
+      var result = resultFor(q);
+      var revealed = state.revealAll || (answered && gradable);
+      var classes = ['qz-card'];
+      if (answered && result === true) classes.push('is-correct');
+      if (answered && result === false) classes.push('is-wrong');
+      if (revealed && gradable) classes.push('is-revealed');
+      if (q.kind === 'recall') classes.push('qz-card-recall');
+      var flags = q.kind === 'recall' ? '<span class="qz-flag qz-flag-ref">参考答案可展开</span>' : '';
+      if (source === 'ai') flags = '<span class="qz-flag qz-flag-ai">AI 判分 · 平台未公布答案</span>';
+      if (source === 'self') flags = '<span class="qz-flag qz-flag-ref">AI 解析自评</span>';
+      var body = '';
+      if (q.kind === 'recall') {
+        if (q.options.length) {
+          body += `<div class="qz-options qz-options-static" aria-label="第 ${q.no} 题选项">` + q.options.map(function (o) {
+            return `<div class="qz-option qz-option-static"><span class="qz-option-key" aria-hidden="true">${esc(o.key)}</span><span class="qz-option-text">${optionTextHtml(o)}</span></div>`;
+          }).join('') + '</div>';
+        }
+        body += recallHTML(q);
+      } else {
+        var picked = (q.kind === 'multi' && !answered) ? (state.draft[q.id] || []) : (ans || []);
+        body += `<div class="qz-options" role="group" aria-label="第 ${q.no} 题选项">${optionsHTML(q, picked, answered, revealed)}</div>`;
+        if (q.kind === 'multi' && !answered) {
+          body += `<div class="qz-multi-actions"><button type="button" class="qz-submit" data-action="submit-answer" data-qid="${esc(q.id)}"${picked.length ? '' : ' disabled'}>提交答案${picked.length ? '（已选 ' + picked.length + ' 项）' : ''}</button><span class="qz-multi-hint">多选题：全部选对才得分</span></div>`;
+        }
+        if (revealed && gradable) {
+          var keys = referenceKeys(q);
+          var tag = source === 'ai' ? 'AI 参考答案' : '官方答案';
+          var status;
+          if (source === 'ai' && has(state.selfGrades, q.id)) status = result ? '自评改判：答对了' : '自评改判：答错了';
+          else if (!answered) status = source === 'ai' ? 'AI 参考答案' : '官方答案';
+          else if (source === 'ai') status = result ? '按 AI 判分：回答正确' : '按 AI 判分：回答错误';
+          else status = result ? '回答正确' : '回答错误';
+          body += `<div class="qz-answer-panel" role="status"><div class="qz-answer-main"><span class="qz-answer-status">${status}</span><span class="qz-answer-content"><span class="qz-answer-tag">${tag}</span><strong>${esc(keys.join('、'))}</strong>${fullAnswerHTML(q)}</span></div>`;
+          if (source === 'ai') body += '<div class="qz-answer-note">平台未公布官方答案；此处按 AI 解析给出的参考答案判分，仅供参考。</div>';
+          body += `${extraHTML(q)}</div>`;
+        }
+        if (source === 'self') {
+          if (answered) {
+            body += recallHTML(q);
+            body += selfReviewHTML(q);
+          } else {
+            body += '<div class="qz-self-lead">平台未公布标准答案，可照常作答；答完后对照 AI 解析自评。</div>';
+            body += recallHTML(q);
+          }
+        } else if (source === 'ai' && answered) {
+          body += selfReviewHTML(q);
+        }
+      }
+      return `<article class="${classes.join(' ')}" data-qid="${esc(q.id)}" data-kind="${q.kind}" data-type="${esc(q.typeLabel)}">` +
+        `<div class="qz-card-head"><div class="qz-card-meta"><span class="qz-num">第 ${q.no} 题</span>${typeBadge(q)}${q.score ? `<span class="qz-points">${esc(q.score)} 分</span>` : ''}</div><div class="qz-card-flags">${flags}</div></div>` +
+        `<div class="qz-stem">${rich(q, 'stem')}</div>${body}</article>`;
+    }
+
+    function notesHTML(course) {
+      if (!ctx.htmlMode || !course.notesHtml) return '';
+      if (state.qtype !== 'all' || state.wrongOnly || normalize(state.query)) return '';
+      return `<details class="qz-notes"><summary><span class="qz-notes-main">知识点梳理</span><span class="qz-notes-hint">教材梳理与题目提炼</span><svg class="qz-ref-chevron" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M5 7.5 10 12.5 15 7.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></summary><div class="qz-notes-body">${course.notesHtml}</div></details>`;
+    }
+
+    function renderList() {
+      var base = basePool();
+      var html = '';
+      var shown = 0;
+      courses.forEach(function (course) {
+        if (state.courseId !== 'all' && course.id !== state.courseId) return;
+        var groups = visibleAssignments(course);
+        if (!groups.length) return;
+        var courseBase = base.filter(function (q) { return q._courseId === course.id; });
+        var workCount = courseBase.filter(function (q) { return !!answerSource(q); }).length;
+        var autoCount = courseBase.filter(isGradable).length;
+        html += `<section class="qz-course" data-course-id="${esc(course.id)}"><header class="qz-course-head"><div class="qz-course-kicker">课程题库 · 自测</div><div class="qz-course-title-row"><h2>${esc(course.name)}</h2><span class="qz-course-meta">当前 ${courseBase.length} 道题 · ${workCount} 道可作答（${autoCount} 道自动判分）</span></div></header>${notesHTML(course)}`;
+        groups.forEach(function (g) {
+          html += `<section class="qz-assignment"><h3 class="qz-asg-title"><span class="qz-asg-dot" aria-hidden="true"></span>${esc(g.assignment.title)}${g.assignment.status ? `<span class="qz-asg-status">${esc(g.assignment.status)}</span>` : ''}</h3><div class="qz-cards">`;
+          g.questions.forEach(function (q) { html += questionHTML(q); shown++; });
+          html += '</div></section>';
+        });
+        html += '</section>';
+      });
+      ui.list.innerHTML = html;
+      ui.empty.hidden = shown > 0;
+      updateProgress();
+      if (ctx.typeset) ctx.typeset(ui.list);
+    }
+
+    function updateProgress() {
+      var pool = basePool();
+      var eligible = pool.filter(function (q) { return !!answerSource(q); });
+      var correct = 0, wrong = 0, pending = 0;
+      eligible.forEach(function (q) {
+        if (!has(state.answers, q.id)) return;
+        var result = resultFor(q);
+        if (result === null) pending++;
+        else if (result) correct++;
+        else wrong++;
+      });
+      var rated = correct + wrong;
+      ui.progress.hidden = eligible.length === 0;
+      ui.progress.setAttribute('aria-label', `可作答客观题自测进度：已评 ${rated} / ${eligible.length} 题，正确 ${correct} 题，错误 ${wrong} 题，待自评 ${pending} 题`);
+      ui.answered.textContent = String(rated);
+      ui.eligible.textContent = String(eligible.length);
+      ui.pending.textContent = String(pending);
+      ui.correct.textContent = String(correct);
+      ui.wrong.textContent = String(wrong);
+      ui.accuracy.textContent = rated ? Math.round(correct / rated * 100) + '%' : '—';
+      ui['progress-fill'].style.width = eligible.length ? Math.round(rated / eligible.length * 100) + '%' : '0%';
+      ui['progress-track'].setAttribute('aria-valuemax', String(eligible.length));
+      ui['progress-track'].setAttribute('aria-valuenow', String(rated));
+      ui['progress-track'].setAttribute('aria-valuetext', `已评 ${rated} / ${eligible.length} 题，待自评 ${pending} 题`);
+      ui['wrong-count'].textContent = String(wrong);
+    }
+
+    function syncControls() {
+      root.querySelectorAll('[data-qtype]').forEach(function (btn) { btn.setAttribute('aria-pressed', String(btn.dataset.qtype === state.qtype)); });
+      var wrongChip = root.querySelector('[data-action="wrong-only"]');
+      wrongChip.setAttribute('aria-pressed', String(state.wrongOnly));
+      var revealBtn = root.querySelector('[data-action="reveal-all"]');
+      revealBtn.setAttribute('aria-pressed', String(state.revealAll));
+      root.querySelector('[data-role="reveal-label"]').textContent = state.revealAll ? '隐藏全部答案' : '显示全部答案';
+      revealBtn.setAttribute('aria-label', state.revealAll ? '隐藏全部答案' : '显示全部答案');
+      ui.search.value = state.query;
+      ui['clear-search'].hidden = state.query.length === 0;
+      if (ui.course) ui.course.value = state.courseId;
+    }
+
+    function findCard(id) {
+      var cards = ui.list.querySelectorAll('.qz-card');
+      for (var i = 0; i < cards.length; i++) if (cards[i].dataset.qid === id) return cards[i];
+      return null;
+    }
+    function refreshCard(id) {
+      var old = findCard(id);
+      var q = byId.get(id);
+      if (!old || !q) return;
+      old.insertAdjacentHTML('afterend', questionHTML(q));
+      var fresh = old.nextElementSibling;
+      old.remove();
+      if (fresh && ctx.typeset) ctx.typeset(fresh);
+    }
+
+    root.querySelectorAll('[data-qtype]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        state.qtype = btn.dataset.qtype;
+        syncControls();
+        emitFilter();
+        renderList();
+      });
+    });
+    if (ui.course) ui.course.addEventListener('change', function () {
+      state.courseId = ui.course.value;
+      syncControls();
+      emitFilter();
+      renderList();
+    });
+    ui.search.addEventListener('input', function () {
+      state.query = ui.search.value;
+      syncControls();
+      emitFilter();
+      renderList();
+    });
+    ui.search.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && ui.search.value) {
+        state.query = '';
+        syncControls();
+        emitFilter();
+        renderList();
+      }
+    });
+
+    root.addEventListener('click', function (e) {
+      var option = e.target.closest('.qz-option');
+      if (option && !option.disabled && option.closest('.qz-card')) {
+        var card = option.closest('.qz-card');
+        var q = byId.get(card.dataset.qid);
+        if (!q || q.kind === 'recall') return;
+        if (has(state.answers, q.id)) return;
+        var key = option.dataset.key;
+        if (!q.options.some(function (o) { return o.key === key; })) return;
+        if (q.kind === 'multi') {
+          var draft = new Set(state.draft[q.id] || []);
+          if (draft.has(key)) draft.delete(key); else draft.add(key);
+          state.draft[q.id] = Array.from(draft).sort();
+          refreshCard(q.id);
+          return;
+        }
+        state.answers[q.id] = [key];
+        if (answerSource(q) === 'self') state.viewed[q.id] = true;
+        persist();
+        ui.live.textContent = feedbackFor(q);
+        refreshCard(q.id);
+        updateProgress();
+        return;
+      }
+      var actionEl = e.target.closest('[data-action]');
+      if (!actionEl) return;
+      var action = actionEl.dataset.action;
+      if (action === 'wrong-only') {
+        state.wrongOnly = !state.wrongOnly;
+        syncControls();
+        renderList();
+      } else if (action === 'reveal-all') {
+        state.revealAll = !state.revealAll;
+        if (!state.revealAll) state.viewed = {};
+        persist();
+        syncControls();
+        renderList();
+      } else if (action === 'clear-search') {
+        state.query = '';
+        syncControls();
+        emitFilter();
+        renderList();
+        ui.search.focus();
+      } else if (action === 'clear-filters') {
+        state.courseId = 'all';
+        state.qtype = 'all';
+        state.query = '';
+        state.wrongOnly = false;
+        syncControls();
+        emitFilter();
+        renderList();
+      } else if (action === 'submit-answer') {
+        var submitQ = byId.get(actionEl.dataset.qid);
+        if (!submitQ || submitQ.kind !== 'multi' || has(state.answers, submitQ.id)) return;
+        var picked = state.draft[submitQ.id] || [];
+        if (!picked.length) return;
+        state.answers[submitQ.id] = picked.slice().sort();
+        delete state.draft[submitQ.id];
+        if (answerSource(submitQ) === 'self') state.viewed[submitQ.id] = true;
+        persist();
+        ui.live.textContent = feedbackFor(submitQ);
+        refreshCard(submitQ.id);
+        updateProgress();
+      } else if (action === 'self-grade') {
+        var gradeQ = byId.get(actionEl.dataset.qid);
+        var gradeSource = gradeQ ? answerSource(gradeQ) : '';
+        if (!gradeQ || !has(state.answers, gradeQ.id) || (gradeSource !== 'self' && gradeSource !== 'ai')) return;
+        var gradeValue = actionEl.dataset.value === '1';
+        if (has(state.selfGrades, gradeQ.id) && state.selfGrades[gradeQ.id] === gradeValue) delete state.selfGrades[gradeQ.id];
+        else state.selfGrades[gradeQ.id] = gradeValue;
+        persist();
+        if (state.wrongOnly) renderList();
+        else { refreshCard(gradeQ.id); updateProgress(); }
+        ui.live.textContent = has(state.selfGrades, gradeQ.id)
+          ? (gradeValue ? '已自评为答对了，计为掌握。' : '已自评为答错了，已计入「只看错题」。')
+          : (gradeSource === 'ai' ? '已取消改判，恢复 AI 自动判分。' : '已取消自评，等待自评。');
+      } else if (action === 'reset') {
+        var pool = basePool();
+        var recorded = pool.filter(function (q) {
+          return has(state.answers, q.id) || has(state.selfGrades, q.id);
+        }).length;
+        if (recorded > 0 && typeof window !== 'undefined' && typeof window.confirm === 'function' && !window.confirm(`确定清空当前范围内已作答的 ${recorded} 道题记录吗？`)) return;
+        pool.forEach(function (q) {
+          delete state.answers[q.id]; delete state.viewed[q.id]; delete state.draft[q.id]; delete state.selfGrades[q.id];
+        });
+        state.wrongOnly = false;
+        state.revealAll = false;
+        persist();
+        syncControls();
+        renderList();
+        ui.live.textContent = '当前范围的练习记录已重置。';
+      }
+    });
+
+    root.addEventListener('toggle', function (e) {
+      var d = e.target;
+      if (!d || !d.matches || !d.matches('.qz-ref-box')) return;
+      if (d.open) state.viewed[d.dataset.qid] = true; else delete state.viewed[d.dataset.qid];
+      persist();
+    }, true);
+
+    var printSnapshot = null;
+    function beforePrint() {
+      if (state.revealAll) return;
+      printSnapshot = { viewed: Object.assign({}, state.viewed) };
+      state.revealAll = true;
+      syncControls();
+      renderList();
+    }
+    function afterPrint() {
+      if (!printSnapshot) return;
+      state.revealAll = false;
+      state.viewed = printSnapshot.viewed;
+      printSnapshot = null;
+      syncControls();
+      renderList();
+    }
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+      window.addEventListener('beforeprint', beforePrint);
+      window.addEventListener('afterprint', afterPrint);
+    }
+
+    syncControls();
+    renderList();
+
+    return {
+      destroy: function () {
+        if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
+          window.removeEventListener('beforeprint', beforePrint);
+          window.removeEventListener('afterprint', afterPrint);
+        }
+      }
+    };
+  }
+
+  return {
+    normalizeBank: normalizeBank,
+    gradeQuestion: gradeQuestion,
+    answerSource: answerSource,
+    referenceKeys: referenceKeys,
+    isGradable: isGradable,
+    isSelfAssessable: isSelfAssessable,
+    mount: mount
+  };
 });
+
+</script>
+<script>
+BankQuiz.mount(document.getElementById('quizRoot'), window.QUIZ_DATA, { storageKey: 'cxhx-bank-export-v1', htmlMode: true });
 </script>
 </body></html>

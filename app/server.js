@@ -489,7 +489,8 @@ function parseQuestions(html) {
       // 正确答案的选项前面会带 right_v1.png
       correct: /right_v1\.png/.test(part.slice(0, 400)),
       // 选项文本自带 "A." 前缀，去掉避免渲染成 "A. A. xxx"
-      text: stripTags((part.match(/<div[^>]*class="[^"]*qtDetail[^"]*"[^>]*>([\s\S]*?)<\/div>/) || [])[1] || '')
+      // 单选题的选项容器是 div，判断题用的是 p；只认 div 会把整组判断题选项丢掉。
+      text: stripTags((part.match(/<(?:div|p)[^>]*class="[^"]*qtDetail[^"]*"[^>]*>([\s\S]*?)<\/(?:div|p)>/) || [])[1] || '')
         .replace(/^[A-Da-dＡ-Ｄ][.．、)）:：]\s*/, '')
     })).filter(o => o.text);
 
@@ -675,18 +676,43 @@ function parseJsonLoose(text) {
   return JSON.parse(raw);
 }
 
+/** 平台没公布答案的客观题：后续只补一个 AI 参考答案，不把 AI 答案写进 official 字段。 */
+function missingObjectiveAnswer(q) {
+  const type = String(q.type || '');
+  if (!/单选|多选|判断/.test(type) || q.answer) return false;
+  if ((q.options || []).some(o => o.correct)) return false;
+  return /判断/.test(type) || (q.options || []).length > 0;
+}
+
+function cleanAiAnswer(type, value) {
+  const raw = String(value == null ? '' : value).trim();
+  if (/判断/.test(type)) {
+    if (/^(对|正确|√|true|是|a)$/i.test(raw)) return '对';
+    if (/^(错|错误|×|false|否|b)$/i.test(raw)) return '错';
+    return '';
+  }
+  // 只取独立的 A-F 字母段，避免把 "Answer: C" 里的 A、E 也当成选项。
+  const runs = raw.toUpperCase().match(/(?<![A-Z])[A-F]+(?![A-Z])/g) || [];
+  const unique = [...new Set(runs.join(''))].sort();
+  if (/多选/.test(type)) return unique.join('');
+  return /单选/.test(type) && unique.length === 1 ? unique[0] : '';
+}
+
 async function analyzeCourse(courseId, course, force) {
   const book = ((loadConfig() || {}).textbooks || {})[course.name] || '';
   const todo = [];
   Object.values(course.assignments).forEach(a => a.questions.forEach(q => {
-    if (force || !q.analysis) todo.push({ a, q });
+    const needAnalysis = force || !q.analysis;
+    const needAnswer = missingObjectiveAnswer(q) && (force || typeof q.aiAnswer !== 'string');
+    if (needAnalysis || needAnswer) todo.push({ a, q, needAnalysis, needAnswer });
   }));
   // 题目解析、课程汇总、教材大纲三样都齐了才算没事可做
   if (!todo.length && course.summary && (!book || (course.outline && !force))) {
-    return { analyzed: 0, summary: false, outline: !!course.outline };
+    return { analyzed: 0, answers: 0, summary: false, outline: !!course.outline };
   }
 
   let analyzed = 0;
+  let answered = 0;
   for (let i = 0; i < todo.length; i += 6) {
     const batch = todo.slice(i, i + 6);
     const payload = batch.map((x, k) => ({
@@ -697,11 +723,12 @@ async function analyzeCourse(courseId, course, force) {
       options: x.q.options.map((o, n) => String.fromCharCode(65 + n) + '. ' + o.text),
       correct: x.q.options.filter(o => o.correct).map((o, n) => o.text),
       answer: x.q.answer || '',
-      myAnswer: x.q.myAnswer
+      needAnalysis: x.needAnalysis,
+      needAnswer: x.needAnswer
     }));
 
     const content = await chat([
-      { role: 'system', content: '你是大学课程助教。针对每道题给出简明的解析和知识点标签。只输出 JSON 数组，不要解释。格式：[{"i":0,"analysis":"2-4 句，讲清为什么","points":["知识点1","知识点2"]}]。所有公式必须写成 LaTeX：行内用 $...$，不要用纯文本下划线/波浪号/上标数字。' },
+      { role: 'system', content: '你是大学课程助教。只输出 JSON 数组，不要解释。格式：[{"i":0,"analysis":"2-4 句，讲清为什么","points":["知识点1","知识点2"],"aiAnswer":""}]。needAnalysis=true 时才填写 analysis 和 points，否则两者留空。仅当 needAnswer=true 时填写 aiAnswer：单选题只填一个选项字母，多选题按字母顺序连写（如 AC），判断题填“对”或“错”；正确和 answer 已提供时以它为准，没有依据或不确定就填空字符串，不要猜。原提交不是判分依据。所有公式必须写成 LaTeX：行内用 $...$，不要用纯文本下划线/波浪号/上标数字。' },
       { role: 'user', content: JSON.stringify(payload) }
     ]);
 
@@ -710,17 +737,23 @@ async function analyzeCourse(courseId, course, force) {
     if (!Array.isArray(arr)) continue;
     arr.forEach(r => {
       const item = batch[r.i];
-      if (!item || typeof r.analysis !== 'string') return;
-      item.q.analysis = r.analysis.trim();
-      item.q.points = Array.isArray(r.points) ? r.points.filter(p => typeof p === 'string').slice(0, 4) : [];
-      analyzed++;
+      if (!item) return;
+      if (item.needAnalysis && typeof r.analysis === 'string' && r.analysis.trim()) {
+        item.q.analysis = r.analysis.trim();
+        item.q.points = Array.isArray(r.points) ? r.points.filter(p => typeof p === 'string').slice(0, 4) : [];
+        analyzed++;
+      }
+      if (item.needAnswer && typeof r.aiAnswer === 'string') {
+        item.q.aiAnswer = cleanAiAnswer(item.q.type, r.aiAnswer);
+        if (item.q.aiAnswer) answered++;
+      }
     });
   }
 
   // 课程级知识点汇总
   const allPoints = [];
   Object.values(course.assignments).forEach(a => a.questions.forEach(q => (q.points || []).forEach(p => allPoints.push(p))));
-  if (allPoints.length) {
+  if ((todo.some(x => x.needAnalysis) || !course.summary) && allPoints.length) {
     const text = await chat([
       { role: 'system', content: '你是课程助教。把题目涉及的知识点归纳成一份复习提纲，Markdown，二级标题分块，每块 2-5 条要点，不要客套话。所有公式必须写成 LaTeX：行内用 $...$，独立成行用 $$...$$，不要用纯文本下划线/波浪号/上标数字。' },
       { role: 'user', content: `课程：${course.name}\n知识点标签：${[...new Set(allPoints)].join('、')}\n请输出这份课程的知识点梳理。` }
@@ -737,7 +770,7 @@ async function analyzeCourse(courseId, course, force) {
     if (text && text.trim()) course.outline = { book, text: text.trim(), ts: Date.now() };
   }
 
-  return { analyzed, summary: !!course.summary, outline: !!course.outline };
+  return { analyzed, answers: answered, summary: !!course.summary, outline: !!course.outline };
 }
 
 async function analyzeAll(force, onlyId) {
@@ -853,183 +886,121 @@ function mdToHtml(md) {
   });
 }
 
+const BankQuiz = require(path.join(DIR, 'public', 'quiz-engine.js'));
+
+/** 把原始题库转成自测引擎数据：MathML 仍由服务端生成，导出文件无需联网或加载 KaTeX。 */
 function bankHtml(courseId) {
   const bank = loadBank();
-  const ids = courseId ? [courseId] : Object.keys(bank.courses);
-  const multi = ids.length > 1;
-  const title = courseId && bank.courses[courseId] ? bank.courses[courseId].name : '学习通作业题库';
+  const model = BankQuiz.normalizeBank(bank);
+  if (courseId) model.courses = model.courses.filter(c => c.id === String(courseId));
+  const courses = model.courses;
+  const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+
+  let assignmentCount = 0;
+  let questionCount = 0;
+  let autoCount = 0;
+  let selfCount = 0;
+  courses.forEach(course => {
+    const rawCourse = (bank.courses[course.id]) || {};
+    const noteParts = [];
+    if (rawCourse.outline) {
+      noteParts.push(`<section class="qz-note-group"><h3>教材知识点梳理 · ${esc(rawCourse.outline.book || '')}</h3>${mdToHtml(rawCourse.outline.text.replace(/^(#+)\s/gm, '##$1 '))}</section>`);
+    }
+    if (rawCourse.summary) {
+      noteParts.push(`<section class="qz-note-group"><h3>知识点梳理 · 题目提炼</h3>${mdToHtml(rawCourse.summary.replace(/^(#+)\s/gm, '#$1 '))}</section>`);
+    }
+    course.notesHtml = noteParts.join('');
+    course.assignments.forEach(assignment => {
+      assignmentCount++;
+      assignment.questions.forEach(q => {
+        questionCount++;
+        if (BankQuiz.isGradable(q)) autoCount++;
+        else if (BankQuiz.isSelfAssessable(q)) selfCount++;
+        const options = q.options.map(o => ({ key: o.key, textHtml: mdToHtml(o.text || ''), correct: o.correct }));
+        q.stemHtml = mdToHtml(q.stem || '');
+        q.options = options;
+        q.myAnswerHtml = q.myAnswer ? mdToHtml(q.myAnswer) : '';
+        q.analysisHtml = q.analysis ? mdToHtml(q.analysis) : '';
+        q.correctTextHtml = q.correctText ? mdToHtml(q.correctText) : '';
+        delete q.stem;
+        delete q.myAnswer;
+        delete q.analysis;
+      });
+    });
+  });
+
+  const title = courses.length === 1 ? (courses[0].name || '课程题库') : '学习通作业题库';
+  const heading = courses.length === 1
+    ? `${esc(courses[0].name || '课程题库')}<span class="accent"> · </span>自测复习`
+    : `学习通题库<span class="accent"> · </span>自测复习`;
   const date = new Date().toLocaleString('zh-CN', { hour12: false });
-  const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-
-  const typeCount = {};
-  ids.forEach(id => {
-    const c = bank.courses[id];
-    if (!c) return;
-    Object.values(c.assignments).forEach(a => a.questions.forEach(q => {
-      const t = q.type || '未分类';
-      typeCount[t] = (typeCount[t] || 0) + 1;
-    }));
-  });
-  const TYPE_ORDER = ['单选题', '多选题', '判断题', '填空题', '简答题', '计算题', '名词解释'];
-  const types = Object.keys(typeCount).sort((a, b) => {
-    const ia = TYPE_ORDER.indexOf(a), ib = TYPE_ORDER.indexOf(b);
-    return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || a.localeCompare(b, 'zh');
-  });
-  const totalQ = types.reduce((s, t) => s + typeCount[t], 0);
-
-  const sections = ids.map(id => {
-    const course = bank.courses[id];
-    if (!course) return '';
-    let head = '';
-    if (course.outline) head += `## 教材知识点梳理（${course.outline.book}）\n\n${course.outline.text.replace(/^(#+)\s/gm, '##$1 ')}\n`;
-    if (course.summary) head += `## 知识点梳理\n\n${course.summary.replace(/^(#+)\s/gm, '#$1 ')}\n`;
-
-    const asgs = Object.values(course.assignments);
-    // 一题一个 .q，题型写在 data-type 上，导出页里据此筛选
-    const body = asgs.map(a => `<h3 class="asg">${esc(a.title)}（${esc(a.status)}）</h3>\n` +
-      a.questions.map((q, i) => `<div class="q" data-type="${esc(q.type || '未分类')}">${mdToHtml(questionMd(q, i))}</div>`).join('\n')
-    ).join('\n');
-    const qn = asgs.reduce((s, a) => s + a.questions.length, 0);
-
-    return `<section class="course" data-id="${esc(id)}" data-name="${esc(course.name)}">
-  <h1>${esc(course.name || id)}</h1>
-  <div class="meta">${asgs.length} 个已交作业 · ${qn} 道题</div>
-${head ? `<div class="notes">${mdToHtml(head)}</div>` : ''}
-${body}
-</section>`;
-  }).join('\n');
-
-  const courseNav = multi ? `<div class="chips">
-  <button class="chip on" data-id="all">全部<span>${ids.length}</span></button>
-${ids.map(id => {
-    const c = bank.courses[id];
-    return `  <button class="chip" data-id="${esc(id)}">${esc(c.name || id)}<span>${Object.keys(c.assignments).length}</span></button>`;
-  }).join('\n')}
-</div>` : '';
-  const typeNav = types.length > 1 ? `<div class="chips">
-  <button class="chip on" data-type="all">全部题型<span>${totalQ}</span></button>
-${types.map(t => `  <button class="chip" data-type="${esc(t)}">${esc(t)}<span>${typeCount[t]}</span></button>`).join('\n')}
-</div>` : '';
-  const nav = (courseNav || typeNav) ? `<nav class="nav">${courseNav}${typeNav}</nav>` : '';
+  const css = fs.readFileSync(path.join(DIR, 'public', 'quiz.css'), 'utf8');
+  // 内联脚本里不能出现 </script> 结束标签。
+  const engineJs = fs.readFileSync(path.join(DIR, 'public', 'quiz-engine.js'), 'utf8').replace(/<\/script/gi, '<\\/script');
+  const payload = JSON.stringify({ courses })
+    .replace(/</g, '\\u003c')
+    .replace(/\u2028/g, '\\u2028')
+    .replace(/\u2029/g, '\\u2029');
+  const stats = courses.length === 1
+    ? [
+        [assignmentCount, '个作业'],
+        [questionCount, '道题'],
+        [autoCount, '道可自动判分'],
+        [selfCount, '道 AI 解析自评']
+      ]
+    : [
+        [courses.length, '门课'],
+        [assignmentCount, '个作业'],
+        [questionCount, '道题'],
+        [autoCount + selfCount, '道可作答']
+      ];
 
   return `<!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8">
+<html lang="zh-CN"><head>
+<meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${esc(title)} · 作业题库</title>
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#123c35">
+<meta name="referrer" content="no-referrer">
+<title>${esc(title)} · 自测复习</title>
 <style>
-  :root { color-scheme: light; }
-  * { box-sizing: border-box; }
-  [hidden] { display: none !important; }
-  body { margin: 0; background: #f5f6f8; color: #202632;
-    font: 15px/1.9 -apple-system, "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
-    -webkit-font-smoothing: antialiased; }
-  .page { max-width: 900px; margin: 0 auto; padding: 0 30px 90px; background: #fff;
-    box-shadow: 0 0 50px rgba(16,24,40,.07); min-height: 100vh; }
-
-  .nav { position: sticky; top: 0; z-index: 5; padding: 12px 0 10px; margin-bottom: 6px;
-    background: rgba(255,255,255,.96); border-bottom: 1px solid #eef1f6; }
-  .nav .chips { display: flex; flex-wrap: wrap; gap: 8px; }
-  .nav .chips + .chips { margin-top: 8px; }
-  .chip { display: inline-flex; align-items: center; gap: 5px;
-    padding: 6px 13px; border: 1px solid #e3e7ee; border-radius: 999px;
-    background: #fff; font: inherit; font-size: 13px; color: #4b5262; cursor: pointer;
-    transition: all .14s ease; }
-  .chip:hover { border-color: #c3cfe8; color: #1f2430; }
-  .chip span { font-size: 11.5px; color: #a3a9b6; }
-  .chip.on { background: #2f6bff; border-color: #2f6bff; color: #fff; box-shadow: 0 2px 10px rgba(47,107,255,.28); }
-  .chip.on span { color: rgba(255,255,255,.78); }
-
-  section.course > h1 { font-size: 25px; margin: 30px 0 2px; letter-spacing: .3px; }
-  section.course > .meta { color: #9aa0ae; font-size: 12.5px; margin-bottom: 22px; }
-
-  h2 { font-size: 18px; margin: 36px 0 12px; padding: 0 0 8px 10px;
-    border-left: 4px solid #2f6bff; border-bottom: 1px solid #eef1f6; }
-  h3 { font-size: 16.5px; font-weight: 650; color: #10151f; margin: 34px 0 12px;
-    padding-bottom: 7px; border-bottom: 1px dashed #e8ecf3; }
-  h3::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 10px;
-    border-radius: 2px; background: #2f6bff; vertical-align: 2px; }
-
-  h4[class^="k-"] { display: flex; align-items: center; gap: 8px;
-    font-size: 14px; margin: 20px 0 7px; padding-left: 10px; border-left: 3px solid currentColor; }
-  h4.k-core { color: #1a4fd6; }
-  h4.k-key  { color: #c0392b; }
-  h4.k-hard { color: #7b3fa0; }
-  h4.k-exam { color: #0a7a48; }
-
-  p { margin: 0 0 9px; }
-  ul { margin: 4px 0 14px 24px; padding: 0; }
-  li { margin: 5px 0; }
-  li::marker { color: #b9c1d1; }
-  blockquote { margin: 10px 0; padding: 8px 14px; border-left: 3px solid #c9d6ff;
-    background: #f7f9ff; color: #4b5262; border-radius: 0 6px 6px 0; }
-  strong { font-weight: 650; }
-  .math-block { margin: 12px 0 16px; overflow-x: auto; }
-  math { font-size: 1.06em; }
-  .foot { margin-top: 44px; padding-top: 16px; border-top: 1px solid #eef1f6;
-    color: #a8aebc; font-size: 12px; text-align: center; }
-  .empty { padding: 90px 0; text-align: center; color: #9aa0ae; font-size: 14px; }
-
-  @media print {
-    body { background: #fff; }
-    .nav { display: none; }
-    .page { box-shadow: none; padding: 0; max-width: none; }
-    section.course > h1 { margin-top: 0; }
-    section.course { page-break-before: always; }
-    section.course:first-of-type { page-break-before: auto; }
-    h2, h3, h4 { page-break-after: avoid; }
-    li, p, blockquote { page-break-inside: avoid; }
-  }
-  @media (max-width: 640px) {
-    .page { padding: 0 16px 60px; }
-    section.course > h1 { font-size: 21px; }
-  }
-</style></head>
-<body><div class="page">
-${nav}
-${sections}
-<div class="empty" id="empty" hidden>这个组合下没有题目</div>
-<div class="foot">导出于 ${esc(date)} · 由学习通作业总览生成</div>
-</div>
+${css}
+</style>
+</head>
+<body class="export-page">
+<header class="export-hero">
+  <div class="export-hero-inner">
+    <div class="export-eyebrow">
+      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 2.8c.45 5.09 3.41 8.15 8.4 8.9-4.99.75-7.95 3.81-8.4 8.9-.45-5.09-3.41-8.15-8.4-8.9 4.99-.75 7.95-3.81 8.4-8.9Z" stroke="currentColor" stroke-width="1.45" stroke-linejoin="round"/></svg>
+      学习通 · 题库自测 · 离线复习
+    </div>
+    <h1>${heading}</h1>
+    <p class="export-lead">先凭记忆作答，再核对答案。有官方答案或 AI 参考答案的题会自动判分；未公布答案的题也可作答，再对照 AI 解析自评，自评错误同样进入「只看错题」。</p>
+    <div class="export-tags">
+      <span class="export-tag">自动判分 ${autoCount} 题</span>
+      <span class="export-tag">AI 解析自评 ${selfCount} 题</span>
+      <span class="export-tag">按课程 / 题型筛选</span>
+      <span class="export-tag">错题筛选 + 自测进度</span>
+      <span class="export-tag">单文件 · 可离线使用</span>
+    </div>
+  </div>
+  <div class="export-stamp" aria-hidden="true">自<br>测<br>复<br>习<small>REVIEW</small></div>
+  <div class="export-stats" aria-label="题库导出概况">
+    ${stats.map(s => `<div class="export-stat"><strong>${s[0]}</strong><span>${s[1]}</span></div>`).join('\n    ')}
+  </div>
+</header>
+<main class="export-main">
+  <div id="quizRoot"></div>
+  <div class="export-foot">导出于 ${esc(date)} · 由学习通作业总览生成 · 本文件不包含账号、Cookie 或个人信息</div>
+</main>
 <script>
-(function () {
-  var courseSel = 'all', typeSel = 'all';
-  var sections = [].slice.call(document.querySelectorAll('section.course'));
-
-  function apply() {
-    sections.forEach(function (s) {
-      var qs = [].slice.call(s.querySelectorAll('.q'));
-      qs.forEach(function (q) {
-        q.hidden = typeSel !== 'all' && q.getAttribute('data-type') !== typeSel;
-      });
-      var notes = s.querySelector('.notes');
-      if (notes) notes.hidden = typeSel !== 'all';
-      [].slice.call(s.querySelectorAll('h3.asg')).forEach(function (h) {
-        var any = false, el = h.nextElementSibling;
-        while (el && el.tagName !== 'H3') {
-          if (el.classList.contains('q') && !el.hidden) { any = true; break; }
-          el = el.nextElementSibling;
-        }
-        h.hidden = !any;
-      });
-      var anyQ = qs.some(function (q) { return !q.hidden; });
-      var notesShown = !!(notes && !notes.hidden);
-      s.hidden = (courseSel !== 'all' && s.getAttribute('data-id') !== courseSel) || (!anyQ && !notesShown);
-    });
-    document.getElementById('empty').hidden = sections.some(function (s) { return !s.hidden; });
-  }
-
-  [].slice.call(document.querySelectorAll('.nav .chip')).forEach(function (chip) {
-    chip.addEventListener('click', function () {
-      [].slice.call(chip.parentNode.querySelectorAll('.chip')).forEach(function (c) {
-        c.classList.toggle('on', c === chip);
-      });
-      if (chip.hasAttribute('data-id')) courseSel = chip.getAttribute('data-id');
-      else typeSel = chip.getAttribute('data-type');
-      apply();
-      window.scrollTo(0, 0);
-    });
-  });
-})();
+window.QUIZ_DATA = ${payload};
+</script>
+<script>
+${engineJs}
+</script>
+<script>
+BankQuiz.mount(document.getElementById('quizRoot'), window.QUIZ_DATA, { storageKey: 'cxhx-bank-export-v1', htmlMode: true });
 </script>
 </body></html>`;
 }
@@ -1325,7 +1296,9 @@ function onReady() {
 }
 
 // CLI：node server.js --crawl 直接跑一遍题库抓取并打印统计（自检用）
-if (process.argv.includes('--crawl')) {
+if (require.main !== module) {
+  module.exports = { missingObjectiveAnswer, cleanAiAnswer, analyzeAll, bankHtml };
+} else if (process.argv.includes('--crawl')) {
   let last = '';
   crawlBank((i, n, title) => {
     const line = `\r  ${i}/${n}  ${title.slice(0, 24)}          `;
