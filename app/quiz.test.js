@@ -98,7 +98,7 @@ const noQid = normalizeBank({ courses: { c: { assignments: { a: { questions: [{ 
 assert.strictEqual(noQid.courses[0].assignments[0].questions[0].id, 'c|a|#0');
 
 // 只给缺官方答案的客观题补 AI 参考答案，并把模型可能带回的废话收成稳定格式。
-const { missingObjectiveAnswer, cleanAiAnswer } = require('./server.js');
+const { missingObjectiveAnswer, cleanAiAnswer, parseQuestions, officialKey, extractLookUrl, workReportLook, parseJsonLoose } = require('./server.js');
 assert.strictEqual(missingObjectiveAnswer({ type: '单选题', options: [{ text: '甲' }, { text: '乙' }] }), true);
 assert.strictEqual(missingObjectiveAnswer({ type: '单选题', options: [{ text: '甲', correct: true }, { text: '乙' }] }), false);
 assert.strictEqual(missingObjectiveAnswer({ type: '多选题', options: [] }), false);
@@ -113,5 +113,103 @@ assert.strictEqual(cleanAiAnswer('多选题', 'AC项正确'), 'AC');
 assert.strictEqual(cleanAiAnswer('判断题', '正确'), '对');
 assert.strictEqual(cleanAiAnswer('判断题', 'B'), '错');
 assert.strictEqual(cleanAiAnswer('判断题', '也许'), '');
+
+// 作业页的真实答案结构：正确答案在 rightAnswerContent，解析在 qtAnalysis；
+// right_v1.png 只出现在用户答对的选项上，不能用它判断标准答案。
+const workHtml = `
+<div id="questionBlock101">
+  <span class="stemGray">(单选题，4.2 分)</span>
+  <div class="Picdiv workTextWrap qtContent"><p>单选</p></div>
+  <div class="optionDiv">
+    <div class="optionCon"><span class="wrIcon"><img src="/wrong_v1.png"/></span><div class="ptag workTextWrap qtDetail">A.<p>甲</p></div></div>
+    <div class="optionCon"><span class="wrIcon"></span><div class="ptag workTextWrap qtDetail">B.<p>乙</p></div></div>
+    <div class="optionCon"><span class="wrIcon"><img src="/wrong_v1.png"/></span><div class="ptag workTextWrap qtDetail">C.<p>丙</p></div></div>
+  </div>
+  <div class="answerDiv noBg"><div class="answerPtit">
+    <span role="option">正确答案<span class="greenColor rightAnswerContent">B</span></span>
+    <span role="option">我的答案：<span class="redColor stuAnswerContent">C</span></span>
+  </div>
+  <div class="Answer_analysis"><span class="analysis_pcon qtAnalysis"><p>官方解析 <b>B</b></p></span></div></div>
+</div>
+<div id="questionBlock102">
+  <span class="stemGray">(多选题，3 分)</span>
+  <div class="qtContent"><p>多选</p></div>
+  <div class="optionCon"><span class="wrIcon"></span><div class="ptag qtDetail">A.<p>甲</p></div></div>
+  <div class="optionCon"><span class="wrIcon"></span><div class="ptag qtDetail">B.<p>乙</p></div></div>
+  <div class="optionCon"><span class="wrIcon"></span><div class="ptag qtDetail">C.<p>丙</p></div></div>
+  <div class="optionCon"><span class="wrIcon"></span><div class="ptag qtDetail">D.<p>丁</p></div></div>
+  <div class="answerDiv"><span>正确答案<span class="greenColor rightAnswerContent">ACD</span></span>
+    <span>我的答案：<span class="stuAnswerContent">AC</span></span></div>
+</div>
+<div id="questionBlock103">
+  <span class="stemGray">(判断题，2 分)</span>
+  <div class="qtContent"><p>判断</p></div>
+  <div class="optionCon"><span class="wrIcon"></span><p class="qtDetail">A. 对</p></div>
+  <div class="optionCon"><span class="wrIcon"><img src="/wrong_v1.png"/></span><p class="qtDetail">B. 错</p></div>
+  <div class="answerDiv"><span>正确答案 <span class="greenColor rightAnswerContent">对</span></span>
+    <span>我的答案：<span class="stuAnswerContent">错</span></span></div>
+</div>
+<div id="questionBlock104">
+  <span class="stemGray">(填空题，5 分)</span>
+  <div class="qtContent"><p>填空</p></div>
+  <div class="optionCon pad12"><span class="wrIcon"></span><div class="ptag stuAnswerContent"><i>(1)</i><p>吸收</p></div></div>
+  <div class="optionCon pad12"><span class="wrIcon"></span><div class="ptag stuAnswerContent"><i>(2)</i><p>环境</p></div></div>
+  <div class="answerDiv"><div class="Answer_analysis"><span class="analysis_tit">正确答案：</span>
+    <p class="analysis_pcon greenColor rightAnswerContent">(1) <p>吸收；吸取</p></p>
+    <p class="analysis_pcon greenColor rightAnswerContent">(2) <p>环境；环境介质</p></p>
+  </div></div>
+</div>
+<div id="questionBlock105">
+  <span class="stemGray">(简答题，4 分)</span>
+  <div class="qtContent"><p>简答</p></div>
+  <div class="optionDiv workTextWrap stuAnswerContent"><p>我的答案原文</p></div>
+  <div class="answerDiv"><span class="analysis_pcon greenColor rightAnswerContent"> <p>参考答案</p> </span></div>
+</div>`;
+const parsed = parseQuestions(workHtml);
+assert.strictEqual(parsed.length, 5);
+const [single, multi, judge, fill, essay] = parsed;
+assert.deepStrictEqual(single.options.map(o => o.correct), [false, true, false]);
+assert.strictEqual(single.answer, 'B');
+assert.strictEqual(single.myAnswer, 'C');
+assert.strictEqual(single.officialAnalysis, '官方解析 B');
+assert.deepStrictEqual(multi.options.map(o => o.correct), [true, false, true, true]);
+assert.strictEqual(multi.answer, 'ACD');
+assert.strictEqual(multi.myAnswer, 'AC');
+assert.deepStrictEqual(judge.options.map(o => o.text), ['对', '错']);
+assert.deepStrictEqual(judge.options.map(o => o.correct), [true, false]);
+assert.strictEqual(judge.answer, '对');
+assert.strictEqual(judge.myAnswer, '错');
+assert.strictEqual(fill.options.length, 0);
+assert.strictEqual(fill.answer, '(1) 吸收；吸取\n(2) 环境；环境介质');
+assert.strictEqual(fill.myAnswer, '(1) 吸收\n(2) 环境');
+assert.strictEqual(fill.officialAnalysis, '');
+assert.strictEqual(essay.answer, '参考答案');
+assert.strictEqual(essay.myAnswer, '我的答案原文');
+
+const parsedQs = normalizeBank({ courses: { c: { assignments: { a: { questions: parsed.slice(0, 3) } } } } })
+  .courses[0].assignments[0].questions;
+assert.deepStrictEqual(parsedQs.map(q => q.correctKeys), [['B'], ['A', 'C', 'D'], ['对']]);
+assert.deepStrictEqual(parsedQs.map(answerSource), ['official', 'official', 'official']);
+assert.strictEqual(gradeQuestion(parsedQs[0], ['C']), false);
+assert.strictEqual(officialKey(single), 'B');
+assert.strictEqual(officialKey({ type: '单选题', options: [{ text: '甲' }] }), '');
+
+// 作业报告页里的 JS 拼接片段不能被当成完整详情地址；报告页要按题 id 点开。
+assert.strictEqual(extractLookUrl(`var u = "/work/phone/selectWorkQuestionYiPiYue?courseId=" + id;`), '');
+const reportHtml = `
+<input type="hidden" id="courseId" value="1" />
+<input type="hidden" id="classId" value="2" />
+<input type="hidden" id="workId" value="3" />
+<input type="hidden" id="answerId" value="4" />
+<input type="hidden" id="stutus" value="4" />
+<input type="hidden" id="times" value="0" />
+<dl data="405994084" role="none"></dl>`;
+assert.strictEqual(workReportLook(reportHtml),
+  'https://mooc1-api.chaoxing.com/mooc-ans/work/phone/selectWorkQuestionYiPiYue?courseId=1&classId=2&workId=3&workAnswerId=4&questionLinkId=405994084&status=4&isReport=false&mooc=1&times=0&isAccessibility=&ut=s');
+assert.strictEqual(workReportLook('<div>普通作业页</div>'), '');
+
+assert.deepStrictEqual(parseJsonLoose('[{"i":0,"analysis":"x"}]'), [{ i: 0, analysis: 'x' }]);
+assert.deepStrictEqual(parseJsonLoose('```json\n[{"i":0}]\n```'), [{ i: 0 }]);
+assert.deepStrictEqual(parseJsonLoose('结果：{"i":0}'), { i: 0 });
 
 console.log('quiz-engine: all assertions passed');

@@ -111,6 +111,7 @@
     var stem = String(raw.stem == null ? '' : raw.stem);
     var myAnswer = clean(raw.myAnswer);
     var analysis = clean(raw.analysis);
+    var officialAnalysis = clean(raw.officialAnalysis);
     var tags = Array.isArray(raw.points) ? raw.points.map(function (p) { return clean(p); }).filter(Boolean) : [];
     var label = type;
     var o = {
@@ -128,9 +129,10 @@
       correctText: kind === 'recall' ? rawAnswer : '',
       myAnswer: myAnswer,
       analysis: analysis,
+      officialAnalysis: officialAnalysis,
       tags: tags
     };
-    o.searchText = [label, stem, myAnswer, analysis, tags.join(' '), rawAnswer, raw.aiAnswer]
+    o.searchText = [label, stem, myAnswer, analysis, officialAnalysis, tags.join(' '), rawAnswer, raw.aiAnswer]
       .concat(options.map(function (x) { return x.key + ' ' + x.text; })).join(' ');
     return o;
   }
@@ -385,6 +387,7 @@
     function extraHTML(q) {
       var parts = '';
       if (hasRich(q, 'myAnswer')) parts += `<div class="qz-extra qz-original"><span class="qz-extra-label">原提交</span><div class="qz-extra-body">${rich(q, 'myAnswer')}</div></div>`;
+      if (hasRich(q, 'officialAnalysis')) parts += `<div class="qz-extra qz-analysis"><span class="qz-extra-label">平台解析</span><div class="qz-extra-body">${rich(q, 'officialAnalysis')}</div></div>`;
       if (hasRich(q, 'analysis')) parts += `<div class="qz-extra qz-analysis"><span class="qz-extra-label">AI 解析</span><div class="qz-extra-body">${rich(q, 'analysis')}</div></div>`;
       var tags = tagsHTML(q.tags);
       return (parts || tags) ? `<div class="qz-answer-extra">${parts}${tags}</div>` : '';
@@ -408,6 +411,7 @@
       if (unkeyedObjective) body += '<div class="qz-ref-note">平台未公布这道题的标准答案。下面是原提交与 AI 解析，请对照后自评。</div>';
       if (q.correctText) body += `<div class="qz-ref-block"><div class="qz-ref-label">平台答案</div><div class="qz-ref-rich">${rich(q, 'correctText')}</div></div>`;
       if (hasRich(q, 'myAnswer')) body += `<div class="qz-ref-block"><div class="qz-ref-label">我的作答 · 原提交</div><div class="qz-ref-rich">${rich(q, 'myAnswer')}</div></div>`;
+      if (hasRich(q, 'officialAnalysis')) body += `<div class="qz-ref-block"><div class="qz-ref-label">平台解析</div><div class="qz-ref-rich">${rich(q, 'officialAnalysis')}</div></div>`;
       if (hasRich(q, 'analysis')) body += `<div class="qz-ref-block"><div class="qz-ref-label">AI 解析</div><div class="qz-ref-rich">${rich(q, 'analysis')}</div></div>`;
       if (!body) body = '<div class="qz-ref-note">这道题目前没有可展开的答案或解析。</div>';
       body += tagsHTML(q.tags);

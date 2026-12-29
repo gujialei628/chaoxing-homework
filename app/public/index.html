@@ -827,7 +827,7 @@
     list.innerHTML = '';
     const q = (state.bankQuery || '').trim().toLowerCase();
     const cid = state.courseFilter || '';
-    const hit = x => (x.stem + ' ' + (x.points || []).join(' ') + ' ' + (x.analysis || '')).toLowerCase().includes(q);
+    const hit = x => (x.stem + ' ' + (x.points || []).join(' ') + ' ' + (x.analysis || '') + ' ' + (x.officialAnalysis || '') + ' ' + (x.answer || '')).toLowerCase().includes(q);
 
     Object.entries(state.bank.courses).forEach(([id, course]) => {
       if (cid && cid !== id) return;
@@ -920,8 +920,10 @@
       ));
       card.appendChild(opts);
     }
+    if (x.answer && !(x.options && x.options.length)) card.appendChild(el('div', { class: 'qmine', text: '正确答案：' + x.answer }));
     if (x.myAnswer) card.appendChild(el('div', { class: 'qmine', text: '我的答案：' + x.myAnswer }));
-    if (x.analysis) card.appendChild(el('div', { class: 'qana', text: '解析：' + x.analysis }));
+    if (x.officialAnalysis) card.appendChild(el('div', { class: 'qana', text: '平台解析：' + x.officialAnalysis }));
+    if (x.analysis) card.appendChild(el('div', { class: 'qana', text: 'AI 解析：' + x.analysis }));
     if (x.points && x.points.length) {
       const pts = el('div', { class: 'qpts' });
       x.points.forEach(p => pts.appendChild(el('span', { class: 'pt', text: p })));

@@ -471,8 +471,46 @@ function llmReady() {
 function extractLookUrl(html) {
   const m = html.match(/['"](\/work\/phone\/selectWorkQuestionYiPiYue\?[^'"]+)['"]/);
   if (!m) return '';
-  const base = 'https://mooc1-api.chaoxing.com/mooc-ans' + m[1].replace(/&amp;/g, '&');
+  const raw = m[1].replace(/&amp;/g, '&');
+  if (!/[?&]workId=/.test(raw)) return '';       // 作业报告页里的 JS 拼接片段，不是完整详情地址
+  const base = 'https://mooc1-api.chaoxing.com/mooc-ans' + raw;
   return base.replace(/&times=\d+/, '') + '&isReport=false&times=0';
+}
+
+/** 作业报告页：题目 id 在 <dl data="...">，任意点开一题会返回该题型整组题目详情 */
+function workReportLook(html) {
+  const attr = id => (html.match(new RegExp('id="' + id + '"[^>]*value="([^"]*)"')) || [])[1] || '';
+  const first = (html.match(/<dl data="(\d+)"/) || [])[1];
+  if (!first || !attr('answerId')) return '';
+  return 'https://mooc1-api.chaoxing.com/mooc-ans/work/phone/selectWorkQuestionYiPiYue' +
+    '?courseId=' + attr('courseId') + '&classId=' + attr('classId') + '&workId=' + attr('workId') +
+    '&workAnswerId=' + attr('answerId') + '&questionLinkId=' + first + '&status=' + attr('stutus') +
+    '&isReport=false&mooc=1&times=' + (attr('times') || '0') + '&isAccessibility=&ut=s';
+}
+
+/** 取 class 命中的元素内部 HTML；同名标签嵌套时按深度配对，避免被内层闭合标签截断 */
+function classInner(html, cls) {
+  const out = [];
+  const re = new RegExp('<([a-z0-9]+)\\b[^>]*class=["\'][^"\']*\\b' + cls + '\\b[^"\']*["\'][^>]*>', 'gi');
+  let m;
+  while ((m = re.exec(html))) {
+    const endRe = new RegExp('<\\/?' + m[1] + '\\b[^>]*>', 'gi');
+    endRe.lastIndex = re.lastIndex;
+    let depth = 1, c;
+    while ((c = endRe.exec(html))) {
+      if (c[0][1] === '/') depth--;
+      else if (!/\/>$/.test(c[0])) depth++;
+      if (!depth) { out.push(html.slice(re.lastIndex, c.index)); re.lastIndex = endRe.lastIndex; break; }
+    }
+  }
+  return out;
+}
+
+function asJudge(s) {
+  s = String(s == null ? '' : s).trim();
+  if (/^(对|正确|√|true|是)$/i.test(s)) return '对';
+  if (/^(错|错误|×|false|否)$/i.test(s)) return '错';
+  return '';
 }
 
 function parseQuestions(html) {
@@ -485,8 +523,12 @@ function parseQuestions(html) {
     const stem = stripTags((block.match(/<div[^>]*class="[^"]*qtContent[^"]*"[^>]*>([\s\S]*?)<\/div>/) || [])[1] || '');
     if (!stem) return;
 
+    // rightAnswerContent 才是平台标准答案；right_v1.png 只是“这题用户选对了”的图标，答错时不会出现在正确项上
+    const rightHtml = classInner(block, 'rightAnswerContent');
+    const answer = rightHtml.map(stripTags).filter(Boolean).join('\n');
+    const officialAnalysis = classInner(block, 'qtAnalysis').map(stripTags).filter(Boolean).join('\n');
+
     const options = block.split('<div class="optionCon">').slice(1).map(part => ({
-      // 正确答案的选项前面会带 right_v1.png
       correct: /right_v1\.png/.test(part.slice(0, 400)),
       // 选项文本自带 "A." 前缀，去掉避免渲染成 "A. A. xxx"
       // 单选题的选项容器是 div，判断题用的是 p；只认 div 会把整组判断题选项丢掉。
@@ -494,25 +536,59 @@ function parseQuestions(html) {
         .replace(/^[A-Da-dＡ-Ｄ][.．、)）:：]\s*/, '')
     })).filter(o => o.text);
 
-    const plain = stripTags(block);
-    const at = plain.indexOf('我的答案');
-    const myAnswer = at >= 0
-      ? plain.slice(at + 4).replace(/^[：:\s]+/, '').split(/得\s*[\d.]+\s*分|教师批阅|正确答案/)[0].trim()
-      : '';
+    const type = (meta.match(/[（(]([^，,）)]+)/) || [])[1] || '';
+    if (answer) {
+      if (/判断/.test(type)) {
+        const right = asJudge(answer);
+        options.forEach(o => { o.correct = !!right && asJudge(o.text) === right; });
+      } else if (/单选|多选/.test(type)) {
+        const keys = answer.toUpperCase().match(/[A-F]/g) || [];
+        options.forEach((o, n) => { o.correct = keys.includes(String.fromCharCode(65 + n)); });
+      }
+    }
+
+    // 填空题每个空、主观题整段作答都带 stuAnswerContent；选择题这里只有字母
+    const stu = classInner(block, 'stuAnswerContent').map(stripTags).filter(Boolean);
+    let myAnswer = stu.join('\n');
+    if (!myAnswer) {
+      const plain = stripTags(block);
+      const at = plain.indexOf('我的答案');
+      myAnswer = at >= 0
+        ? plain.slice(at + 4).replace(/^[：:\s]+/, '').split(/得\s*[\d.]+\s*分|教师批阅|正确答案/)[0].trim()
+        : '';
+    }
 
     out.push({
       qid: mk[1],
-      type: (meta.match(/[（(]([^，,）)]+)/) || [])[1] || '',
+      type,
       score: (meta.match(/([\d.]+)\s*分/) || [])[1] || '',
       stem,
       options,
+      answer,
       myAnswer,
+      officialAnalysis,
       analysis: '',
       points: []
     });
   });
 
   return out;
+}
+
+/** 客观题标准答案指纹：用来判断旧 AI 解析是不是在“答案缺失或标错”的前提下生成的 */
+function officialKey(q) {
+  const type = String(q.type || '');
+  if (/判断/.test(type)) {
+    const marked = (q.options || []).find(o => o.correct);
+    return asJudge(marked ? marked.text : q.answer);
+  }
+  if (/单选|多选/.test(type)) {
+    const keys = (q.options || []).map((o, i) => (o.correct ? String.fromCharCode(65 + i) : '')).filter(Boolean).join('');
+    if (keys) return keys;
+    const raw = String(q.answer || '').toUpperCase().match(/[A-F]/g) || [];
+    return [...new Set(raw)].sort().join('');
+  }
+  return '';
 }
 
 /** 考试的「查看详情」是单题页：一题一次请求，题干/选项/我的答案/正确答案都在里面 */
@@ -601,9 +677,10 @@ async function crawlBank(onProgress) {
       } else {
         const task = await request(it.url);
         const look = extractLookUrl(task.body);
-        if (look) {
-          questions = parseQuestions((await request(look)).body);
-          const q = queryOf(look);
+        const detailUrl = look || workReportLook(task.body);
+        if (detailUrl) {
+          questions = parseQuestions((await request(detailUrl)).body);
+          const q = queryOf(detailUrl);
           courseId = q.courseId || it.courseId;
           workId = q.workId || it.id;             // 互评等页面拿不到详情
         }
@@ -624,7 +701,12 @@ async function crawlBank(onProgress) {
     (prev.questions || []).forEach(p => { prevMap[p.qid] = p; });
     questions.forEach(qq => {
       const p = prevMap[qq.qid];
-      if (p) { qq.analysis = p.analysis || ''; qq.points = p.points || []; }
+      if (!p) return;
+      // 旧题库缺官方答案时 AI 可能按错答案写了解析，官方答案变了就别再沿用
+      if (/单选|多选|判断/.test(String(qq.type || '')) && officialKey(p) !== officialKey(qq)) return;
+      qq.analysis = p.analysis || '';
+      qq.points = p.points || [];
+      if (typeof p.aiAnswer === 'string') qq.aiAnswer = p.aiAnswer;
     });
 
     course.assignments[workId] = {
@@ -671,9 +753,12 @@ async function chat(messages) {
 }
 
 function parseJsonLoose(text) {
-  const m = text.match(/```(?:json)?\s*([\s\S]*?)```/) || text.match(/(\{[\s\S]*\}|\[[\s\S]*\])/);
-  const raw = m ? m[1] : text;
-  return JSON.parse(raw);
+  const m = text.match(/```(?:json)?\s*([\s\S]*?)```/);
+  const raw = (m ? m[1] : text).trim();
+  const start = raw.search(/[[\{]/);
+  if (start < 0) return JSON.parse(raw);
+  const end = raw.lastIndexOf(raw[start] === '[' ? ']' : '}');
+  return JSON.parse(raw.slice(start, end + 1));
 }
 
 /** 平台没公布答案的客观题：后续只补一个 AI 参考答案，不把 AI 答案写进 official 字段。 */
@@ -797,8 +882,10 @@ function questionMd(q, i) {
     q.options.forEach((o, n) => out.push(`- ${String.fromCharCode(65 + n)}. ${o.text}${o.correct ? ' ✅' : ''}`));
     out.push('');
   }
+  if (q.answer) out.push(`**正确答案**：${q.answer}\n`);
   if (q.myAnswer) out.push(`> 我的答案：${q.myAnswer}\n`);
-  if (q.analysis) out.push(`**解析**：${q.analysis}\n`);
+  if (q.officialAnalysis) out.push(`**平台解析**：${q.officialAnalysis}\n`);
+  if (q.analysis) out.push(`**AI 解析**：${q.analysis}\n`);
   if (q.points.length) out.push(`**知识点**：${q.points.join('、')}\n`);
   return out.join('\n');
 }
@@ -921,10 +1008,12 @@ function bankHtml(courseId) {
         q.options = options;
         q.myAnswerHtml = q.myAnswer ? mdToHtml(q.myAnswer) : '';
         q.analysisHtml = q.analysis ? mdToHtml(q.analysis) : '';
+        q.officialAnalysisHtml = q.officialAnalysis ? mdToHtml(q.officialAnalysis) : '';
         q.correctTextHtml = q.correctText ? mdToHtml(q.correctText) : '';
         delete q.stem;
         delete q.myAnswer;
         delete q.analysis;
+        delete q.officialAnalysis;
       });
     });
   });
@@ -1297,7 +1386,7 @@ function onReady() {
 
 // CLI：node server.js --crawl 直接跑一遍题库抓取并打印统计（自检用）
 if (require.main !== module) {
-  module.exports = { missingObjectiveAnswer, cleanAiAnswer, analyzeAll, bankHtml };
+  module.exports = { missingObjectiveAnswer, cleanAiAnswer, analyzeAll, bankHtml, parseQuestions, officialKey, extractLookUrl, workReportLook, parseJsonLoose };
 } else if (process.argv.includes('--crawl')) {
   let last = '';
   crawlBank((i, n, title) => {
@@ -1308,7 +1397,7 @@ if (require.main !== module) {
     const courses = Object.values(bank.courses);
     const assignments = courses.reduce((s, c) => s + Object.keys(c.assignments).length, 0);
     const questions = courses.reduce((s, c) => s + Object.values(c.assignments).reduce((t, a) => t + a.questions.length, 0), 0);
-    const withStem = courses.reduce((s, c) => s + Object.values(c.assignments).reduce((t, a) => t + a.questions.filter(q => q.stem && q.stem.length > 3).length, 0), 0);
+    const withStem = courses.reduce((s, c) => s + Object.values(c.assignments).reduce((t, a) => t + a.questions.filter(q => q.stem && q.stem.trim()).length, 0), 0);
     console.log('\r' + ' '.repeat(Math.max(0, last.length)) + '\r');
     console.log(`课程 ${courses.length} | 作业 ${assignments} | 题目 ${questions} | 有题干 ${withStem}`);
     courses.slice(0, 5).forEach(c => console.log(`  - ${c.name}: ${Object.keys(c.assignments).length} 个作业, ` +
